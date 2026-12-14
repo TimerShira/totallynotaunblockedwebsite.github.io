@@ -16,7 +16,7 @@ var APPS = {
     'Geforce': {title: 'Rook', path: 'script/Apps/Geforce/index.html', icon: 'https://cdn.phototourl.com/anon/2026-12-14-9ae22418-40ff-4e1d-8315-7aefefb00784.png', pinned: false},
     'Fern': {title: 'Fern', path: 'script/Apps/Fern/index.html', icon: 'https://cdn.phototourl.com/member/2026-11-10-8d1c6ac0-3e66-441f-8541-7250477c308a.png', pinned: false},
     'RocketL': {title: 'WIP', path: 'script/Apps/RocketL/index.html', icon: 'https://cdn.phototourl.com/anon/2026-12-11-167344e5-6bbd-463d-9309-6782227baad4.png', pinned: false},
-    'Xbox': {title: 'Tung Tung', path: 'script/Apps/Xbox/index.html', icon: 'https://cdn.phototourl.com/member/2026-10-20-8fbd275d-49b2-4d62-b0dd-10c5f5209f52.png', pinned: false},};
+    'Xbox': {title: 'Cherri', path: 'script/Apps/Xbox/index.html', icon: 'https://cdn.phototourl.com/anon/2026-12-14-7f85a788-ee02-4add-8e7c-928834522b2e.png', pinned: false},};
 
 var savedPins = localStorage.getItem('c_pins_v2');
 if(savedPins) {
