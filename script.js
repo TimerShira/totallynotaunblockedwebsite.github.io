@@ -71,9 +71,20 @@ if(!sysConfig.homeWallpaper) sysConfig.homeWallpaper = 'Default';
 if(!sysConfig.lockWallpaper) sysConfig.lockWallpaper = 'green';
 if(!sysConfig.cloak) sysConfig.cloak = 'none';
 
+// The low-FPS protection pauses backgrounds for this visit only. While it is the
+// reason optBg is on, never write that to storage, or every later visit would
+// start with frozen wallpapers.
+var autoOptActive = false;
+function saveSysConfig() {
+    let toSave = Object.assign({}, sysConfig);
+    if(autoOptActive) toSave.optBg = false;
+    localStorage.setItem('cine_sys_config', JSON.stringify(toSave));
+}
+
 window.updateSysSetting = function(key, value) {
     sysConfig[key] = value;
-    localStorage.setItem('cine_sys_config', JSON.stringify(sysConfig));
+    if(key === 'optBg') autoOptActive = false; // the user chose this value themselves
+    saveSysConfig();
     if(key === 'optBg') applySystemSettings();
     if(key === 'wpLoop') updateWallpaperLoop();
 };
@@ -88,7 +99,7 @@ var cloaks = {
 
 window.updateCloak = function(key) {
     sysConfig.cloak = key;
-    localStorage.setItem('cine_sys_config', JSON.stringify(sysConfig));
+    saveSysConfig();
     applyCloak();
 };
 
@@ -364,6 +375,21 @@ function initWallpapers() {
     updateWallpaperLoop();
     let wChk = document.getElementById('wp-loop-chk');
     if(wChk) wChk.checked = sysConfig.wpLoop;
+}
+
+// Applies the "optimize background" setting straight away: pause the wallpaper
+// videos when it is on, start them again when it is turned off.
+function applySystemSettings() {
+    let bV = document.getElementById('bg-video');
+    let lV = document.getElementById('lock-video');
+    let lockUp = document.getElementById('lock-screen').classList.contains('active');
+    if(sysConfig.optBg) {
+        if(bV) bV.pause();
+        if(lV) lV.pause();
+    } else {
+        if(isDesktopActive && bV && bV.style.display !== 'none') bV.play().catch(function(e){});
+        if(lockUp && lV && lV.style.display !== 'none') lV.play().catch(function(e){});
+    }
 }
 
 function updateWallpaperLoop() {
@@ -1503,12 +1529,12 @@ function chkFps() {
             fLC++;
             if(fLC >= 5 && !sysConfig.optBg) {
                 sysConfig.optBg = true;
-                localStorage.setItem('cine_sys_config', JSON.stringify(sysConfig));
+                autoOptActive = true; // temporary: not saved, see saveSysConfig()
                 let bv = document.getElementById('bg-video');
                 let lv = document.getElementById('lock-video');
                 if(bv) bv.pause();
                 if(lv) lv.pause();
-                showNotification("System Optimized", "Low FPS detected. Backgrounds paused.");
+                showNotification("System Optimized", "Low FPS detected. Backgrounds paused until you reload.");
             }
         } else {
             fLC = 0;
