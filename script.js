@@ -45,9 +45,9 @@ var wallpaperRegistry = {
     "Hunt": {id: "Hunt", name: "Hunt Showdown 2", url: "Videos/Hunt.mp4", locked: false},
     "cherryblossom": {id: "cherryblossom", name: "Cherryblossom", url: "Videos/cherryblossom.png", locked: false},
     "Minecraft02": {id: "Minecraft02", name: "Minecraft 02", url: "Videos/Minecraft02.mp4", locked: false},
-    "Minecraftchill": {id: "Minecraft03", name: "Minecraft 03", url: "Videos/Minecraftchill.mp4", locked: false},
+    "Minecraftchill": {id: "Minecraft03", name: "Minecraft 03", url: "Videos/Minecraft03.mp4", locked: false},
     "snowfall": {id: "snowfall", name: "Snowfall", url: "Videos/snowfall.mp4", locked: false},
-    "snowfall": {id: "Skello", name: "snowfall", url: "Videos/snowfall.MP4", locked: false},
+    "Skello": {id: "Skello", name: "Skello", url: "Videos/Skello.MP4", locked: false},
     "SnowFox": {id: "SnowFox", name: "Snow Fox", url: "Videos/SnowFox.mp4", locked: false},
     "Supra": {id: "Supra", name: "Supra Drift", url: "Videos/Supra.PNG", locked: false},
     "Yuji52": {id: "Yuji52", name: "Yuji 52", url: "Videos/Yuji52.mp4", locked: false},
@@ -71,9 +71,20 @@ if(!sysConfig.homeWallpaper) sysConfig.homeWallpaper = 'Default';
 if(!sysConfig.lockWallpaper) sysConfig.lockWallpaper = 'green';
 if(!sysConfig.cloak) sysConfig.cloak = 'none';
 
+// The low-FPS protection pauses backgrounds for this visit only. While it is the
+// reason optBg is on, never write that to storage, or every later visit would
+// start with frozen wallpapers.
+var autoOptActive = false;
+function saveSysConfig() {
+    let toSave = Object.assign({}, sysConfig);
+    if(autoOptActive) toSave.optBg = false;
+    localStorage.setItem('cine_sys_config', JSON.stringify(toSave));
+}
+
 window.updateSysSetting = function(key, value) {
     sysConfig[key] = value;
-    localStorage.setItem('cine_sys_config', JSON.stringify(sysConfig));
+    if(key === 'optBg') autoOptActive = false; // the user chose this value themselves
+    saveSysConfig();
     if(key === 'optBg') applySystemSettings();
     if(key === 'wpLoop') updateWallpaperLoop();
 };
@@ -88,7 +99,7 @@ var cloaks = {
 
 window.updateCloak = function(key) {
     sysConfig.cloak = key;
-    localStorage.setItem('cine_sys_config', JSON.stringify(sysConfig));
+    saveSysConfig();
     applyCloak();
 };
 
@@ -139,6 +150,7 @@ if(isMobile) {
 
 async function loadDynamicResources() {
     renderUI();
+    await loadCustomWallpapers(); // imported wallpapers must be known before the saved choice is applied
     initWallpapers();
     setupAppContextMenu();
 }
@@ -323,9 +335,10 @@ window.unlockSystem = function() {
     resetIdle();
 };
 
-function applyMediaToElements(url, vidEl, imgEl, isBg) {
+function applyMediaToElements(url, vidEl, imgEl, isBg, kind) {
     if(!url) return;
-    let isImg = url.match(/\.(png|jpg|jpeg|gif)$/i);
+    // Imported wallpapers are blob: URLs with no file extension, so they say what they are via `kind`.
+    let isImg = kind === 'image' || /\.(png|jpg|jpeg|gif|webp)$/i.test(url);
     if(isImg) {
         vidEl.style.display = 'none';
         vidEl.pause();
@@ -347,11 +360,14 @@ function initWallpapers() {
     let lV = document.getElementById('lock-video');
     let lI = document.getElementById('lock-img');
     
-    if(wallpaperRegistry[sysConfig.homeWallpaper]) {
-        applyMediaToElements(wallpaperRegistry[sysConfig.homeWallpaper].url, bV, bI, true);
-    }
+    // A saved wallpaper can vanish (an imported one that was deleted, or browser storage cleared): fall back to the defaults.
+    if(!wallpaperRegistry[sysConfig.homeWallpaper]) sysConfig.homeWallpaper = 'Default';
+    if(!wallpaperRegistry[sysConfig.lockWallpaper]) sysConfig.lockWallpaper = 'green';
+    let hw = wallpaperRegistry[sysConfig.homeWallpaper];
+    applyMediaToElements(hw.url, bV, bI, true, hw.kind);
     if(wallpaperRegistry[sysConfig.lockWallpaper]) {
-        applyMediaToElements(wallpaperRegistry[sysConfig.lockWallpaper].url, lV, lI, false);
+        let lw = wallpaperRegistry[sysConfig.lockWallpaper];
+        applyMediaToElements(lw.url, lV, lI, false, lw.kind);
     } else {
         applyMediaToElements("Videos/green.mp4", lV, lI, false);
     }
@@ -359,6 +375,21 @@ function initWallpapers() {
     updateWallpaperLoop();
     let wChk = document.getElementById('wp-loop-chk');
     if(wChk) wChk.checked = sysConfig.wpLoop;
+}
+
+// Applies the "optimize background" setting straight away: pause the wallpaper
+// videos when it is on, start them again when it is turned off.
+function applySystemSettings() {
+    let bV = document.getElementById('bg-video');
+    let lV = document.getElementById('lock-video');
+    let lockUp = document.getElementById('lock-screen').classList.contains('active');
+    if(sysConfig.optBg) {
+        if(bV) bV.pause();
+        if(lV) lV.pause();
+    } else {
+        if(isDesktopActive && bV && bV.style.display !== 'none') bV.play().catch(function(e){});
+        if(lockUp && lV && lV.style.display !== 'none') lV.play().catch(function(e){});
+    }
 }
 
 function updateWallpaperLoop() {
@@ -489,19 +520,33 @@ function toggleApp(id) {
         if(w.classList.contains('minimized')) {
             w.classList.remove('minimized');
             w.classList.add('active');
-            w.style.zIndex = ++highestZ;
-            activeWindowId = id;
-            startImmersiveMode(w);
+            focusWindow(id);
         } else if(activeWindowId === id) {
             minimizeWindow(id);
         } else {
-            w.style.zIndex = ++highestZ;
-            activeWindowId = id;
-            startImmersiveMode(w);
+            focusWindow(id);
         }
     } else {
         openWindow(id);
     }
+}
+
+// Brings a window to the front and makes it the focused one.
+function focusWindow(id) {
+    let w = document.getElementById('win-' + id);
+    if(!w) return;
+    // Window z-indexes must stay below the dock (1000), so renumber before they get there.
+    if(highestZ >= 900) {
+        let all = Array.from(document.querySelectorAll('.window'));
+        all.sort(function(a, b) { return a.style.zIndex - b.style.zIndex; });
+        highestZ = 500;
+        all.forEach(function(x) { x.style.zIndex = ++highestZ; });
+    }
+    w.style.zIndex = ++highestZ;
+    activeWindowId = id;
+    document.querySelectorAll('.window.focused').forEach(function(x) { x.classList.remove('focused'); });
+    w.classList.add('focused');
+    startImmersiveMode(w);
 }
 
 function openWindow(id) {
@@ -520,13 +565,14 @@ function openWindow(id) {
         win.id = 'win-' + id;
         win.className = 'window active header-visible';
         win.style.zIndex = ++highestZ;
-        
-        let iframeStr = dat.internal ? '<iframe id="frame-' + id + '"></iframe>' : '<iframe id="frame-' + id + '" src="' + dat.path + '"></iframe>';
-        
-        win.innerHTML = '<div class="win-header" onmousedown="DragSystem.startWinDrag(event, \'' + id + '\')"><div class="win-title">' + dat.title + '</div><div class="win-controls"><div class="win-btn btn-min" onclick="minimizeWindow(\'' + id + '\')"></div><div class="win-btn btn-close" onclick="closeWindow(\'' + id + '\')"></div></div></div><div class="win-body">' + iframeStr + '</div>';
-        
+
+        let iframeStr = dat.internal ? '<iframe id="frame-' + id + '" allowfullscreen></iframe>' : '<iframe id="frame-' + id + '" src="' + dat.path + '" allowfullscreen></iframe>';
+
+        win.innerHTML = '<div class="win-header"><div class="win-title">' + dat.title + '</div><div class="win-controls"><div class="win-btn btn-min" title="Minimize" onclick="minimizeWindow(\'' + id + '\')"></div><div class="win-btn btn-max" title="Maximize" onclick="toggleMaximize(\'' + id + '\')"></div><div class="win-btn btn-close" title="Close" onclick="closeWindow(\'' + id + '\')"></div></div></div><div class="win-body">' + iframeStr + '</div>';
+
         layer.appendChild(win);
-        
+        WinChrome.attach(win, id);
+
         if(dat.internal && id === 'settings') {
             let f = document.getElementById('frame-' + id);
             if(f) {
@@ -602,11 +648,9 @@ function openWindow(id) {
     } else {
         win.classList.remove('minimized');
         win.classList.add('active');
-        win.style.zIndex = ++highestZ;
     }
-    
-    activeWindowId = id;
-    startImmersiveMode(win);
+
+    focusWindow(id);
 }
 
 function closeWindow(id) {
@@ -621,26 +665,33 @@ function minimizeWindow(id) {
     if(w) {
         w.classList.add('minimized');
         w.classList.remove('active');
+        w.classList.remove('focused');
         if(activeWindowId === id) activeWindowId = null;
     }
     endImmersiveMode();
 }
 
+// Only a maximized window takes over the screen (dock slides away, title bar
+// tucks up until you hover the top edge). Floating windows leave the dock alone.
 function startImmersiveMode(win) {
-    document.getElementById('dock-container').classList.add('dock-hidden');
-    win.classList.remove('header-visible');
+    let dock = document.getElementById('dock-container');
+    if(win.classList.contains('maximized')) {
+        dock.classList.add('dock-hidden');
+        win.classList.remove('header-visible');
+    } else {
+        dock.classList.remove('dock-hidden');
+    }
 }
 
+// After a window closes or minimizes, focus whichever visible window is on top.
 function endImmersiveMode() {
-    let aw = document.querySelectorAll('.window.active:not(.minimized)');
+    let aw = Array.from(document.querySelectorAll('.window.active:not(.minimized)'));
     if(aw.length === 0) {
         document.getElementById('dock-container').classList.remove('dock-hidden');
         activeWindowId = null;
     } else {
-        let t = aw[aw.length - 1];
-        activeWindowId = t.id.replace('win-', '');
-        t.style.zIndex = ++highestZ;
-        startImmersiveMode(t);
+        let t = aw.reduce(function(top, w) { return (+w.style.zIndex > +top.style.zIndex) ? w : top; });
+        focusWindow(t.id.replace('win-', ''));
     }
 }
 
@@ -651,8 +702,8 @@ document.getElementById('bottom-trigger').addEventListener('mouseenter', functio
     clearTimeout(dockTimer);
 });
 dEl.addEventListener('mouseleave', function() {
-    let aw = document.querySelectorAll('.window.active:not(.minimized)');
-    if(aw.length > 0) {
+    let top = activeWindowId && document.getElementById('win-' + activeWindowId);
+    if(top && top.classList.contains('maximized')) {
         dockTimer = setTimeout(function() { dEl.classList.add('dock-hidden'); }, 1000);
     }
 });
@@ -665,16 +716,12 @@ document.getElementById('top-trigger').addEventListener('mouseenter', function()
     }
 });
 
+// Maximized windows hide their title bar until you hover the top edge.
 document.addEventListener('mouseover', function(e) {
-    if(e.target.closest('.win-header')) {
-        if(activeWindowId) {
-            let w = document.getElementById('win-' + activeWindowId);
-            if(w) w.classList.add('header-visible');
-        }
-    } else if(activeWindowId && !e.target.closest('#top-trigger')) {
-        let w = document.getElementById('win-' + activeWindowId);
-        if(w) w.classList.remove('header-visible');
-    }
+    let w = activeWindowId && document.getElementById('win-' + activeWindowId);
+    if(!w || !w.classList.contains('maximized')) return;
+    if(e.target.closest('.win-header')) w.classList.add('header-visible');
+    else if(!e.target.closest('#top-trigger')) w.classList.remove('header-visible');
 });
 
 var desktopLayout = JSON.parse(localStorage.getItem('cine_desktop_v2')) || [];
@@ -872,12 +919,6 @@ var DragSystem = {
         else if(type === 'desktop') { this.idx = id; this.sourceEl.style.opacity = '0.5'; }
     },
     
-    startWinDrag: function(e, id) {
-        this.startPos = {x: e.clientX, y: e.clientY};
-        this.sourceType = 'window'; this.sourceEl = document.getElementById('win-' + id);
-        this.isDragMove = false;
-    },
-    
     move: function(e) {
         if(!this.sourceEl) return;
         let dx = Math.abs(e.clientX - this.startPos.x);
@@ -973,6 +1014,113 @@ window.toggleDesktopSize = function(l) {
 var unlockedWallpapers = JSON.parse(localStorage.getItem('cine_unlocked_wp')) || ['default'];
 window.wpMode = 'both';
 
+// ---- Imported (custom) wallpapers ------------------------------------------
+// Pictures and GIFs the user picks from their own device. They live in IndexedDB
+// (localStorage is far too small for them) and join wallpaperRegistry under the
+// key "custom_<id>", so the rest of the wallpaper code treats them like any other.
+var CUSTOM_WP_MAX_BYTES = 30 * 1024 * 1024;
+var customWpDB = null;
+
+function openCustomWpDB() {
+    return new Promise(function(resolve) {
+        try {
+            let req = indexedDB.open('trrn_custom_wallpapers', 1);
+            req.onupgradeneeded = function() { req.result.createObjectStore('wp', {keyPath: 'id'}); };
+            req.onsuccess = function() { resolve(req.result); };
+            req.onerror = function() { resolve(null); };
+            req.onblocked = function() { resolve(null); };
+        } catch(e) { resolve(null); } // storage blocked (private mode, strict settings)
+    });
+}
+
+function customWpRequest(mode, fn) {
+    return new Promise(function(resolve) {
+        if(!customWpDB) { resolve(null); return; }
+        try {
+            let tx = customWpDB.transaction('wp', mode);
+            let req = fn(tx.objectStore('wp'));
+            tx.oncomplete = function() { resolve(req && req.result !== undefined ? req.result : true); };
+            tx.onerror = tx.onabort = function() { resolve(null); };
+        } catch(e) { resolve(null); }
+    });
+}
+
+function registerCustomWallpaper(rec) {
+    let key = 'custom_' + rec.id;
+    wallpaperRegistry[key] = {id: key, name: rec.name, url: URL.createObjectURL(rec.blob), locked: false, kind: 'image', custom: true};
+    return key;
+}
+
+async function loadCustomWallpapers() {
+    customWpDB = await openCustomWpDB();
+    let recs = await customWpRequest('readonly', function(s) { return s.getAll(); });
+    if(!Array.isArray(recs)) return;
+    recs.sort(function(a, b) { return (a.added || 0) - (b.added || 0); });
+    recs.forEach(function(r) { if(r && r.blob) registerCustomWallpaper(r); });
+}
+
+// Resolves true if the browser can actually draw the file as a picture.
+function canDecodeImage(url) {
+    return new Promise(function(resolve) {
+        let im = new Image();
+        im.onload = function() { resolve(im.naturalWidth > 0); };
+        im.onerror = function() { resolve(false); };
+        im.src = url;
+    });
+}
+
+async function importWallpaper(file) {
+    let looksLikeImage = (file.type && file.type.indexOf('image/') === 0) || /\.(png|jpe?g|gif|webp|avif|bmp)$/i.test(file.name);
+    if(!looksLikeImage) { alert('Please choose a picture or a GIF.'); return; }
+    if(file.size > CUSTOM_WP_MAX_BYTES) { alert('That file is too big (limit ' + Math.round(CUSTOM_WP_MAX_BYTES / 1048576) + ' MB).'); return; }
+
+    let probe = URL.createObjectURL(file);
+    let ok = await canDecodeImage(probe);
+    URL.revokeObjectURL(probe);
+    if(!ok) { alert("That file couldn't be read as a picture."); return; }
+
+    let rec = {
+        id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+        name: file.name.replace(/\.[^.]+$/, '').slice(0, 24) || 'My wallpaper',
+        blob: file,
+        added: Date.now()
+    };
+    let saved = await customWpRequest('readwrite', function(s) { return s.put(rec); });
+    let key = registerCustomWallpaper(rec);
+    if(!saved) alert("Your browser won't let this site save files, so this wallpaper will only last until you close the page.");
+    setWallpaper(key);
+}
+
+async function deleteCustomWallpaper(key) {
+    let d = wallpaperRegistry[key];
+    if(!d || !d.custom) return;
+    if(!confirm('Remove "' + d.name + '" from your wallpapers?')) return;
+    await customWpRequest('readwrite', function(s) { return s.delete(key.replace(/^custom_/, '')); });
+    URL.revokeObjectURL(d.url);
+    delete wallpaperRegistry[key];
+    // If it was on screen, put a built-in one back.
+    let bV = document.getElementById('bg-video'), bI = document.getElementById('bg-img');
+    let lV = document.getElementById('lock-video'), lI = document.getElementById('lock-img');
+    if(sysConfig.homeWallpaper === key) {
+        updateSysSetting('homeWallpaper', 'Default');
+        applyMediaToElements(wallpaperRegistry.Default.url, bV, bI, true);
+    }
+    if(sysConfig.lockWallpaper === key) {
+        updateSysSetting('lockWallpaper', 'green');
+        applyMediaToElements(wallpaperRegistry.green.url, lV, lI, false);
+    }
+    openWallpaperMenu();
+}
+
+var wpImportInput = document.getElementById('wp-import-input');
+if(wpImportInput) {
+    wpImportInput.addEventListener('change', function() {
+        let f = this.files && this.files[0];
+        this.value = ''; // lets the same file be chosen again later
+        if(f) importWallpaper(f);
+    });
+}
+
 function setWallpaper(k, noti=false) {
     let d = wallpaperRegistry[k];
     if(!d) return;
@@ -986,14 +1134,14 @@ function setWallpaper(k, noti=false) {
     if(window.wpMode === 'home' || window.wpMode === 'both') {
         let bV = document.getElementById('bg-video');
         let bI = document.getElementById('bg-img');
-        applyMediaToElements(d.url, bV, bI, true);
+        applyMediaToElements(d.url, bV, bI, true, d.kind);
         updateSysSetting('homeWallpaper', k);
     }
     
     if(window.wpMode === 'lock' || window.wpMode === 'both') {
         let lV = document.getElementById('lock-video');
         let lI = document.getElementById('lock-img');
-        applyMediaToElements(d.url, lV, lI, false);
+        applyMediaToElements(d.url, lV, lI, false, d.kind);
         updateSysSetting('lockWallpaper', k);
     }
     
@@ -1013,7 +1161,17 @@ function openWallpaperMenu() {
     
     gu.innerHTML = '';
     gl.innerHTML = '';
-    
+
+    let imp = document.createElement('div');
+    imp.className = 'wp-card wp-import';
+    imp.setAttribute('role', 'button');
+    imp.tabIndex = 0;
+    imp.innerHTML = '<i class="fas fa-plus"></i><span>Import picture or GIF</span>';
+    let pickFile = function() { let inp = document.getElementById('wp-import-input'); if(inp) inp.click(); };
+    imp.onclick = pickFile;
+    imp.onkeydown = function(e) { if(e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pickFile(); } };
+    gu.appendChild(imp);
+
     for(let k in wallpaperRegistry) {
         let d = wallpaperRegistry[k];
         let ul = !d.locked || unlockedWallpapers.includes(d.id);
@@ -1022,10 +1180,22 @@ function openWallpaperMenu() {
         
         if(ul) {
             let mHtml = "";
-            if(d.url.match(/\.(png|jpg|jpeg|gif)$/i)) mHtml = '<img src="' + d.url + '" alt="wp">';
+            if(d.kind === 'image' || /\.(png|jpg|jpeg|gif|webp)$/i.test(d.url)) mHtml = '<img src="' + d.url + '" alt="wp">';
             else mHtml = '<video src="' + d.url + '" preload="auto" playsinline muted loop onmouseover="this.play()" onmouseout="this.pause()"></video>';
-            
-            c.innerHTML = mHtml + '<div class="wp-info">' + d.name + '</div>';
+
+            c.innerHTML = mHtml + '<div class="wp-info">' + (d.custom ? '' : d.name) + '</div>';
+            if(d.custom) {
+                // The name is a file name from the user's device: never put it through innerHTML.
+                c.querySelector('.wp-info').textContent = d.name;
+                let del = document.createElement('button');
+                del.className = 'wp-del';
+                del.type = 'button';
+                del.title = 'Remove this wallpaper';
+                del.setAttribute('aria-label', 'Remove ' + d.name);
+                del.innerHTML = '<i class="fas fa-trash"></i>';
+                del.onclick = function(e) { e.stopPropagation(); deleteCustomWallpaper(k); };
+                c.appendChild(del);
+            }
             c.setAttribute('data-key', k);
             c.onclick = function() {
                 setWallpaper(this.getAttribute('data-key'));
@@ -1359,12 +1529,12 @@ function chkFps() {
             fLC++;
             if(fLC >= 5 && !sysConfig.optBg) {
                 sysConfig.optBg = true;
-                localStorage.setItem('cine_sys_config', JSON.stringify(sysConfig));
+                autoOptActive = true; // temporary: not saved, see saveSysConfig()
                 let bv = document.getElementById('bg-video');
                 let lv = document.getElementById('lock-video');
                 if(bv) bv.pause();
                 if(lv) lv.pause();
-                showNotification("System Optimized", "Low FPS detected. Backgrounds paused.");
+                showNotification("System Optimized", "Low FPS detected. Backgrounds paused until you reload.");
             }
         } else {
             fLC = 0;
