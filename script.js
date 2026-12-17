@@ -67,7 +67,7 @@ if(sysConfig.wpLoop === undefined) sysConfig.wpLoop = false;
 if(sysConfig.idleLock === undefined) sysConfig.idleLock = false; 
 if(sysConfig.redirectConfirm === undefined) sysConfig.redirectConfirm = false; 
 if(!sysConfig.panicKey) sysConfig.panicKey = '`';
-if(!sysConfig.homeWallpaper) sysConfig.homeWallpaper = 'Default';
+if(!sysConfig.homeWallpaper) sysConfig.homeWallpaper = 'snowfall';
 if(!sysConfig.lockWallpaper) sysConfig.lockWallpaper = 'green';
 if(!sysConfig.cloak) sysConfig.cloak = 'none';
 
