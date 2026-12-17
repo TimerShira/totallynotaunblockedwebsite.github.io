@@ -67,6 +67,88 @@ var WinChrome = (function () {
         win.style.height = g.h + 'px';
     }
 
+    // ---- Edge snapping -------------------------------------------------
+    // Drop a window on the left/right edge for a half, a corner for a quarter,
+    // or the top edge to maximize. A preview outline shows where it will land.
+    var SNAP_EDGE = 8;     // px from the screen edge that triggers a snap
+    var SNAP_CORNER = 60;  // px along an edge that counts as its corner
+    var snapPreview = null;
+
+    function snapZone(x, y) {
+        var W = window.innerWidth, H = window.innerHeight;
+        if (y <= SNAP_EDGE) {
+            if (x <= SNAP_CORNER) return 'tl';
+            if (x >= W - SNAP_CORNER) return 'tr';
+            return 'max';
+        }
+        if (x <= SNAP_EDGE) {
+            if (y <= SNAP_CORNER) return 'tl';
+            if (y >= H - SNAP_CORNER) return 'bl';
+            return 'left';
+        }
+        if (x >= W - SNAP_EDGE) {
+            if (y <= SNAP_CORNER) return 'tr';
+            if (y >= H - SNAP_CORNER) return 'br';
+            return 'right';
+        }
+        return null;
+    }
+
+    // Snapped windows stop above the dock instead of hiding behind it.
+    function usableHeight() {
+        var dock = document.getElementById('dock-container');
+        if (dock && !dock.classList.contains('dock-hidden')) {
+            var top = dock.getBoundingClientRect().top;
+            if (top > MIN_H * 2) return Math.floor(top - 8);
+        }
+        return window.innerHeight;
+    }
+
+    function zoneRect(zone) {
+        var W = window.innerWidth;
+        var H = usableHeight();
+        var hw = Math.floor(W / 2);
+        var hh = Math.floor(H / 2);
+        switch (zone) {
+            case 'max':   return { x: 0, y: 0, w: W, h: window.innerHeight };
+            case 'left':  return { x: 0, y: 0, w: hw, h: H };
+            case 'right': return { x: hw, y: 0, w: W - hw, h: H };
+            case 'tl':    return { x: 0, y: 0, w: hw, h: hh };
+            case 'tr':    return { x: hw, y: 0, w: W - hw, h: hh };
+            case 'bl':    return { x: 0, y: hh, w: hw, h: H - hh };
+            case 'br':    return { x: hw, y: hh, w: W - hw, h: H - hh };
+        }
+        return null;
+    }
+
+    function showSnapPreview(zone) {
+        if (!snapPreview) {
+            snapPreview = document.createElement('div');
+            snapPreview.id = 'snap-preview';
+            document.body.appendChild(snapPreview);
+        }
+        var r = zone && zoneRect(zone);
+        if (!r) { snapPreview.classList.remove('show'); return; }
+        snapPreview.style.left = r.x + 'px';
+        snapPreview.style.top = r.y + 'px';
+        snapPreview.style.width = r.w + 'px';
+        snapPreview.style.height = r.h + 'px';
+        snapPreview.classList.add('show');
+    }
+
+    function applySnap(win, zone) {
+        if (zone === 'max') { setMaximized(win, true, false); return; }
+        var r = zoneRect(zone);
+        if (!r) return;
+        // Remember the pre-snap size so dragging the window back out restores it.
+        if (!win._restore) win._restore = { x: win._geo.x, y: win._geo.y, w: win._geo.w, h: win._geo.h };
+        win.classList.add('win-anim');
+        setTimeout(function () { win.classList.remove('win-anim'); }, 300);
+        win._geo = r;
+        apply(win);
+        persist(win);
+    }
+
     function syncMaxButton(win) {
         var btn = win.querySelector('.btn-max');
         if (btn) btn.title = win.classList.contains('maximized') ? 'Restore' : 'Maximize';
@@ -96,6 +178,7 @@ var WinChrome = (function () {
             var wasMax = win.classList.contains('maximized');
             var moved = false;
             var origin = null;
+            var zone = null;
             header.setPointerCapture(e.pointerId);
 
             function onMove(ev) {
@@ -105,17 +188,26 @@ var WinChrome = (function () {
                     if (Math.abs(dx) < 4 && Math.abs(dy) < 4) return;
                     moved = true;
                     document.body.classList.add('win-interacting');
-                    if (wasMax) {
-                        // Pulling a maximized window off the top restores it under the cursor.
-                        setMaximized(win, false, true);
-                        win._geo.x = Math.round(startX - win._geo.w * (startX / window.innerWidth));
+                    if (wasMax || win._restore) {
+                        // Pulling a maximized or snapped window away restores its old size under the cursor.
+                        var ratio = wasMax ? startX / window.innerWidth : (startX - win._geo.x) / win._geo.w;
+                        if (wasMax) setMaximized(win, false, true);
+                        if (win._restore) {
+                            win._geo.w = win._restore.w;
+                            win._geo.h = win._restore.h;
+                            win._restore = null;
+                        }
+                        win._geo.x = Math.round(startX - win._geo.w * ratio);
                         win._geo.y = Math.max(0, Math.round(startY - HEADER_H / 2));
+                        apply(win);
                     }
                     origin = { x: win._geo.x, y: win._geo.y };
                 }
                 var g = clampGeo({ x: origin.x + dx, y: origin.y + dy, w: win._geo.w, h: win._geo.h });
                 win._geo = g;
                 apply(win);
+                zone = snapZone(ev.clientX, ev.clientY);
+                showSnapPreview(zone);
             }
 
             function onEnd(ev) {
@@ -124,7 +216,10 @@ var WinChrome = (function () {
                 header.removeEventListener('pointercancel', onEnd);
                 if (header.hasPointerCapture(ev.pointerId)) header.releasePointerCapture(ev.pointerId);
                 document.body.classList.remove('win-interacting');
-                if (moved) persist(win);
+                showSnapPreview(null);
+                if (!moved) return;
+                if (zone && ev.type === 'pointerup') applySnap(win, zone);
+                else persist(win);
             }
 
             header.addEventListener('pointermove', onMove);
@@ -148,6 +243,7 @@ var WinChrome = (function () {
                 if (e.button !== 0 || win.classList.contains('maximized')) return;
                 e.preventDefault();
                 focusWindow(win.dataset.appId);
+                win._restore = null; // a hand-resized window is no longer "snapped"
 
                 var startX = e.clientX;
                 var startY = e.clientY;
