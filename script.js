@@ -79,7 +79,7 @@ window.updateSysSetting = function(key, value) {
 };
 
 var cloaks = {
-    none: {title: "Cine-OS", icon: ""},
+    none: {title: "Cine-OS", icon: "https://cdn.phototourl.com/anon/2026-12-17-9e1880d2-4e83-41e8-a2f2-06c299748d8d.jpg"},
     google: {title: "Google", icon: "https://www.google.com/favicon.ico"},
     drive: {title: "My Drive - Google Drive", icon: "https://ssl.gstatic.com/images/branding/product/1x/drive_2020q4_32dp.png"},
     canvas: {title: "Dashboard", icon: "https://du11hjcvx0uqb.cloudfront.net/br/dist/images/favicon-e10d657a73.ico"},
