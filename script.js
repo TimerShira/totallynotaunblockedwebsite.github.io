@@ -489,19 +489,33 @@ function toggleApp(id) {
         if(w.classList.contains('minimized')) {
             w.classList.remove('minimized');
             w.classList.add('active');
-            w.style.zIndex = ++highestZ;
-            activeWindowId = id;
-            startImmersiveMode(w);
+            focusWindow(id);
         } else if(activeWindowId === id) {
             minimizeWindow(id);
         } else {
-            w.style.zIndex = ++highestZ;
-            activeWindowId = id;
-            startImmersiveMode(w);
+            focusWindow(id);
         }
     } else {
         openWindow(id);
     }
+}
+
+// Brings a window to the front and makes it the focused one.
+function focusWindow(id) {
+    let w = document.getElementById('win-' + id);
+    if(!w) return;
+    // Window z-indexes must stay below the dock (1000), so renumber before they get there.
+    if(highestZ >= 900) {
+        let all = Array.from(document.querySelectorAll('.window'));
+        all.sort(function(a, b) { return a.style.zIndex - b.style.zIndex; });
+        highestZ = 500;
+        all.forEach(function(x) { x.style.zIndex = ++highestZ; });
+    }
+    w.style.zIndex = ++highestZ;
+    activeWindowId = id;
+    document.querySelectorAll('.window.focused').forEach(function(x) { x.classList.remove('focused'); });
+    w.classList.add('focused');
+    startImmersiveMode(w);
 }
 
 function openWindow(id) {
@@ -520,13 +534,14 @@ function openWindow(id) {
         win.id = 'win-' + id;
         win.className = 'window active header-visible';
         win.style.zIndex = ++highestZ;
-        
-        let iframeStr = dat.internal ? '<iframe id="frame-' + id + '"></iframe>' : '<iframe id="frame-' + id + '" src="' + dat.path + '"></iframe>';
-        
-        win.innerHTML = '<div class="win-header" onmousedown="DragSystem.startWinDrag(event, \'' + id + '\')"><div class="win-title">' + dat.title + '</div><div class="win-controls"><div class="win-btn btn-min" onclick="minimizeWindow(\'' + id + '\')"></div><div class="win-btn btn-close" onclick="closeWindow(\'' + id + '\')"></div></div></div><div class="win-body">' + iframeStr + '</div>';
-        
+
+        let iframeStr = dat.internal ? '<iframe id="frame-' + id + '" allowfullscreen></iframe>' : '<iframe id="frame-' + id + '" src="' + dat.path + '" allowfullscreen></iframe>';
+
+        win.innerHTML = '<div class="win-header"><div class="win-title">' + dat.title + '</div><div class="win-controls"><div class="win-btn btn-min" title="Minimize" onclick="minimizeWindow(\'' + id + '\')"></div><div class="win-btn btn-max" title="Maximize" onclick="toggleMaximize(\'' + id + '\')"></div><div class="win-btn btn-close" title="Close" onclick="closeWindow(\'' + id + '\')"></div></div></div><div class="win-body">' + iframeStr + '</div>';
+
         layer.appendChild(win);
-        
+        WinChrome.attach(win, id);
+
         if(dat.internal && id === 'settings') {
             let f = document.getElementById('frame-' + id);
             if(f) {
@@ -602,11 +617,9 @@ function openWindow(id) {
     } else {
         win.classList.remove('minimized');
         win.classList.add('active');
-        win.style.zIndex = ++highestZ;
     }
-    
-    activeWindowId = id;
-    startImmersiveMode(win);
+
+    focusWindow(id);
 }
 
 function closeWindow(id) {
@@ -621,26 +634,33 @@ function minimizeWindow(id) {
     if(w) {
         w.classList.add('minimized');
         w.classList.remove('active');
+        w.classList.remove('focused');
         if(activeWindowId === id) activeWindowId = null;
     }
     endImmersiveMode();
 }
 
+// Only a maximized window takes over the screen (dock slides away, title bar
+// tucks up until you hover the top edge). Floating windows leave the dock alone.
 function startImmersiveMode(win) {
-    document.getElementById('dock-container').classList.add('dock-hidden');
-    win.classList.remove('header-visible');
+    let dock = document.getElementById('dock-container');
+    if(win.classList.contains('maximized')) {
+        dock.classList.add('dock-hidden');
+        win.classList.remove('header-visible');
+    } else {
+        dock.classList.remove('dock-hidden');
+    }
 }
 
+// After a window closes or minimizes, focus whichever visible window is on top.
 function endImmersiveMode() {
-    let aw = document.querySelectorAll('.window.active:not(.minimized)');
+    let aw = Array.from(document.querySelectorAll('.window.active:not(.minimized)'));
     if(aw.length === 0) {
         document.getElementById('dock-container').classList.remove('dock-hidden');
         activeWindowId = null;
     } else {
-        let t = aw[aw.length - 1];
-        activeWindowId = t.id.replace('win-', '');
-        t.style.zIndex = ++highestZ;
-        startImmersiveMode(t);
+        let t = aw.reduce(function(top, w) { return (+w.style.zIndex > +top.style.zIndex) ? w : top; });
+        focusWindow(t.id.replace('win-', ''));
     }
 }
 
@@ -651,8 +671,8 @@ document.getElementById('bottom-trigger').addEventListener('mouseenter', functio
     clearTimeout(dockTimer);
 });
 dEl.addEventListener('mouseleave', function() {
-    let aw = document.querySelectorAll('.window.active:not(.minimized)');
-    if(aw.length > 0) {
+    let top = activeWindowId && document.getElementById('win-' + activeWindowId);
+    if(top && top.classList.contains('maximized')) {
         dockTimer = setTimeout(function() { dEl.classList.add('dock-hidden'); }, 1000);
     }
 });
@@ -665,16 +685,12 @@ document.getElementById('top-trigger').addEventListener('mouseenter', function()
     }
 });
 
+// Maximized windows hide their title bar until you hover the top edge.
 document.addEventListener('mouseover', function(e) {
-    if(e.target.closest('.win-header')) {
-        if(activeWindowId) {
-            let w = document.getElementById('win-' + activeWindowId);
-            if(w) w.classList.add('header-visible');
-        }
-    } else if(activeWindowId && !e.target.closest('#top-trigger')) {
-        let w = document.getElementById('win-' + activeWindowId);
-        if(w) w.classList.remove('header-visible');
-    }
+    let w = activeWindowId && document.getElementById('win-' + activeWindowId);
+    if(!w || !w.classList.contains('maximized')) return;
+    if(e.target.closest('.win-header')) w.classList.add('header-visible');
+    else if(!e.target.closest('#top-trigger')) w.classList.remove('header-visible');
 });
 
 var desktopLayout = JSON.parse(localStorage.getItem('cine_desktop_v2')) || [];
@@ -870,12 +886,6 @@ var DragSystem = {
         this.sourceType = type; this.sourceEl = el; this.isDragMove = false;
         if(type === 'drawer' || type === 'dock') this.appId = id;
         else if(type === 'desktop') { this.idx = id; this.sourceEl.style.opacity = '0.5'; }
-    },
-    
-    startWinDrag: function(e, id) {
-        this.startPos = {x: e.clientX, y: e.clientY};
-        this.sourceType = 'window'; this.sourceEl = document.getElementById('win-' + id);
-        this.isDragMove = false;
     },
     
     move: function(e) {
