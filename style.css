@@ -626,7 +626,7 @@ body {
     display: flex;
     justify-content: center;
     align-items: center;
-    color: transparent;
+    color: #e6e6e6; /* symbols are always visible, not just on hover */
 }
 .win-btn:hover { color: #fff; }
 .btn-min { background: #444; border: 1px solid #666; }
@@ -634,7 +634,8 @@ body {
 .btn-min::before { content: ''; width: 8px; height: 2px; background: currentColor; border-radius: 2px; }
 .btn-max { background: #444; border: 1px solid #666; }
 .btn-max:hover { background: #888; transform: scale(1.15); }
-.btn-max::before { content: ''; width: 7px; height: 7px; border: 2px solid currentColor; border-radius: 2px; box-sizing: border-box; }
+.btn-max::before { content: ''; width: 8px; height: 8px; border: 2px solid currentColor; border-radius: 2px; box-sizing: border-box; }
+.window.maximized .btn-max::before { width: 6px; height: 6px; border-width: 1.5px; box-shadow: 2px -2px 0 -0.5px currentColor; }
 .btn-close { background: #555; border: 1px solid #777; }
 .btn-close:hover { transform: scale(1.15); box-shadow: 0 0 8px #fff; background: #fff; color: #000; }
 .btn-close::before, .btn-close::after { content: ''; position: absolute; width: 8px; height: 2px; background: currentColor; border-radius: 2px; }
