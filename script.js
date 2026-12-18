@@ -275,7 +275,7 @@ document.addEventListener("DOMContentLoaded", function() {
 (function() {
     function bump(t) { return 0.5 - 0.5 * Math.cos(Math.PI * t); }   // smooth 0..1
     // Taskbar: icons grow big and the neighbours spread apart so nothing overlaps.
-    var DOCK_MAX = 1.9, DOCK_RANGE = 150;
+    var DOCK_MAX = 1.3, DOCK_RANGE = 100;
     function dockMove(dock, e) {
         if(dock.classList.contains('dock-hidden')) return;
         var items = Array.prototype.slice.call(dock.querySelectorAll('.dock-item'));
@@ -290,12 +290,12 @@ document.addEventListener("DOMContentLoaded", function() {
         items.forEach(function(it, i) {
             var shift = before + extra[i] / 2 - total / 2;
             before += extra[i];
-            it.style.transform = 'translate(' + shift.toFixed(1) + 'px,' + (-(k[i] - 1) * 16).toFixed(1) + 'px) scale(' + k[i].toFixed(3) + ')';
+            it.style.transform = 'translate(' + shift.toFixed(1) + 'px,' + (-(k[i] - 1) * 12).toFixed(1) + 'px) scale(' + k[i].toFixed(3) + ')';
         });
     }
     function dockReset(dock) { dock.querySelectorAll('.dock-item').forEach(function(it) { it.style.transform = ''; }); }
     // Grids (All Apps, desktop): only the icon itself grows, so layout and drag/folder code are untouched.
-    var GRID_MAX = 1.6, GRID_RANGE = 130;
+    var GRID_MAX = 1.18, GRID_RANGE = 100;
     function gridMove(box, itemSel, iconSel, e) {
         box.querySelectorAll(itemSel).forEach(function(it) {
             var icon = it.querySelector(iconSel);
