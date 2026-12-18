@@ -1104,3 +1104,23 @@ body { -webkit-font-smoothing: antialiased; letter-spacing: 0.2px; }
 /* settings window: glass body so the wallpaper shows through */
 #win-settings .win-body { background: var(--shine), var(--glass-strong); -webkit-backdrop-filter: var(--frost); backdrop-filter: var(--frost); }
 #win-settings iframe { background: transparent; color-scheme: normal; }
+
+/* ---- Taskbar styles (Settings > Taskbar Style) ---- */
+/* Glass: frosted, no shine */
+#dock-container.tb-glass {
+    background: rgba(24, 24, 31, 0.62);
+    -webkit-backdrop-filter: var(--frost); backdrop-filter: var(--frost);
+    border: 1px solid rgba(255,255,255,0.14); border-radius: 22px;
+    box-shadow: 0 14px 40px rgba(0,0,0,0.35);
+}
+/* Legacy: the original solid dark bar */
+#dock-container.tb-legacy {
+    height: 52px; background: rgba(10,10,10,0.8);
+    -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
+    border: 1px solid #333; border-radius: 18px; box-shadow: none;
+}
+#dock-container.tb-legacy .dock-item { border-radius: 12px; }
+#dock-container.tb-legacy .dock-sep { background: #555; }
+/* grid icons: grown by script, so no competing hover scale */
+.drawer-item:hover, .desktop-app:hover { transform: none; }
+.drawer-item img, .d-icon, .d-folder-grid { transition: transform 0.12s ease-out; transform-origin: 50% 50%; }
