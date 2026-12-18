@@ -36,7 +36,7 @@ var WRONG_CODE_MESSAGES = [
     "each fail is each step someone gets closer to your house.",
     "getting boring in here..",
     "AND HE SACRAFICES... HIS GUESSES!!",
-    "I can read your text",
+    "WEBSITE REQUIRES 10$",
     "yo",
     "wsp",
     "I can see you typing through the webcam.",
