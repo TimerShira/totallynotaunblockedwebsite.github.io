@@ -6,7 +6,7 @@
 // Upper/lower case does NOT matter ("5X50" and "5x50" both work).
 // NOTE: this is a browser-only gate. It stops casual visitors, but anyone
 // who opens this file in the browser tools can read it.
-var ACCESS_PASSWORD = "Black99921/"";
+var ACCESS_PASSWORD = "BattlePredator50";
 
 // ----- MOCKING TEXT -----
 // What shows up under the box when the code is wrong. One line is picked at
