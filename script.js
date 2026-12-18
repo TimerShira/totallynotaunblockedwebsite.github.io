@@ -141,10 +141,17 @@ function checkAccessCode(e) {
     var real = String(typeof ACCESS_PASSWORD !== 'undefined' ? ACCESS_PASSWORD : '').trim().toLowerCase();
     if(real !== '' && typed === real) {
         window.accessUnlocked = true;
-        document.getElementById('access-gate').style.display = 'none';
-        document.getElementById('boot-content').style.display = '';
-        var b = document.getElementById('boot-btn');
-        if(b) b.focus();
+        var gate = document.getElementById('access-gate');
+        var content = document.getElementById('boot-content');
+        inp.blur();
+        gate.classList.add('gate-out');           // fades the lock screen away
+        setTimeout(function() {
+            gate.style.display = 'none';
+            content.style.display = '';
+            content.classList.add('gate-in');     // the Enter TRRN screen fades in
+            var b = document.getElementById('boot-btn');
+            if(b) b.focus();
+        }, 600);
         return false;
     }
     var list = (typeof WRONG_CODE_MESSAGES !== 'undefined' && WRONG_CODE_MESSAGES.length) ? WRONG_CODE_MESSAGES : ["Try again."];
@@ -154,11 +161,50 @@ function checkAccessCode(e) {
     msg.textContent = list[i];
     inp.value = '';
     inp.classList.remove('wrong'); void inp.offsetWidth; inp.classList.add('wrong');
+    var vg = document.getElementById('gate-vignette');
+    if(vg) { vg.classList.remove('flash'); void vg.offsetWidth; vg.classList.add('flash'); }
+    playWrongSound();
     return false;
 }
-document.addEventListener('DOMContentLoaded', function() {
+
+// Short "wrong" buzzer made with the browser's audio engine (no sound file needed).
+var gateAudioCtx = null;
+function playWrongSound() {
+    try {
+        var AC = window.AudioContext || window.webkitAudioContext;
+        if(!AC) return;
+        if(!gateAudioCtx) gateAudioCtx = new AC();
+        if(gateAudioCtx.state === 'suspended') gateAudioCtx.resume();
+        var t = gateAudioCtx.currentTime;
+        var gain = gateAudioCtx.createGain();
+        gain.connect(gateAudioCtx.destination);
+        gain.gain.setValueAtTime(0.0001, t);
+        gain.gain.exponentialRampToValueAtTime(0.25, t + 0.02);
+        gain.gain.setValueAtTime(0.25, t + 0.28);
+        gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.5);
+        [[220, 0], [165, 0.16]].forEach(function(n) {
+            var o = gateAudioCtx.createOscillator();
+            o.type = 'sawtooth';
+            o.frequency.setValueAtTime(n[0], t + n[1]);
+            o.connect(gain);
+            o.start(t + n[1]);
+            o.stop(t + 0.5);
+        });
+    } catch(e) {}
+}
+// Keep the code box focused (the boot layer is only shown after DOMContentLoaded, so wait a moment),
+// and give it focus back when someone clicks anywhere on the locked screen.
+function focusAccessInput() {
     var inp = document.getElementById('access-input');
-    if(inp) inp.focus();
+    if(inp && !window.accessUnlocked) inp.focus();
+}
+document.addEventListener('DOMContentLoaded', function() {
+    setTimeout(focusAccessInput, 50);
+    setTimeout(focusAccessInput, 400);
+    var layer = document.getElementById('boot-layer');
+    if(layer) layer.addEventListener('pointerdown', function(e) {
+        if(!window.accessUnlocked && e.target.id !== 'access-input') setTimeout(focusAccessInput, 0);
+    });
 });
 var enterCount = 0;
 var highestZ = 500;

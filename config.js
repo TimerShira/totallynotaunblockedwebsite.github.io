@@ -8,8 +8,10 @@
 // who opens this file in the browser tools can read it.
 var ACCESS_PASSWORD = "5x50";
 
-// What a wrong code says. One of these is picked at random each time.
-// Add, remove or edit lines freely.
+// ----- MOCKING TEXT -----
+// What shows up under the box when the code is wrong. One line is picked at
+// random each time. Add, remove or rewrite lines freely (keep the quotes and
+// the comma at the end of each line except the last one).
 var WRONG_CODE_MESSAGES = [
     "Try again.",
     "😂",
