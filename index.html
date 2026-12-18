@@ -170,6 +170,15 @@
   <div class="drawer-grid" id="drawer-grid"></div>
 </dialog>
 
+<div id="folder-view" aria-label="Folder" onclick="if(event.target.id==='folder-view'||event.target.classList.contains('folder-view-inner'))closeFolderView()">
+  <div class="folder-view-inner">
+    <button class="folder-view-close" onclick="closeFolderView()" aria-label="Close folder"><i class="fas fa-times"></i></button>
+    <h2 id="folder-view-title" class="folder-view-title">Folder</h2>
+    <p id="folder-view-count" class="folder-view-count"></p>
+    <div class="drawer-grid" id="folder-view-grid"></div>
+  </div>
+</div>
+
 <!-- Context Menus (Refactored to semantic <menu> tags) -->
 <menu id="app-context-menu" class="os-context-menu" role="menu"></menu>
 

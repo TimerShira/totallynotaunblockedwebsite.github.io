@@ -322,6 +322,11 @@ document.addEventListener("DOMContentLoaded", function() {
             drawer.addEventListener('mousemove', function(e) { gridMove(drawer, '.drawer-item', 'img', e); });
             drawer.addEventListener('mouseleave', function() { gridReset(drawer, '.drawer-item', 'img'); });
         }
+        var fv = document.getElementById('folder-view');
+        if(fv) {
+            fv.addEventListener('mousemove', function(e) { gridMove(fv, '.drawer-item', 'img', e); });
+            fv.addEventListener('mouseleave', function() { gridReset(fv, '.drawer-item', 'img'); });
+        }
         var desk = document.getElementById('desktop-area');
         if(desk) {
             var DI = '.desktop-app:not(.expanded-folder)', DS = '.d-icon, .d-folder-grid';
@@ -406,6 +411,7 @@ function hideAllCtx() {
 document.addEventListener('click', hideAllCtx);
 
 document.addEventListener('keydown', function(e) {
+    if(e.key === 'Escape') closeFolderView();
     if(bootActive && e.key === 'Enter' && window.accessUnlocked && document.getElementById('boot-layer').style.display !== 'none') {
         enterCount++;
         if(enterCount >= 2) skipBootSequence();
@@ -966,10 +972,7 @@ function loadDesktop() {
             d.onclick = function(ev) {
                 if(DragSystem.isDragMove) return;
                 ev.stopPropagation();
-                if(!this.classList.contains('expanded-folder')) {
-                    closeAllFolders();
-                    expandFolder(this, item, idx);
-                }
+                openFolderView(item);
             };
         } else {
             let a = APPS[item.id];
@@ -1002,6 +1005,37 @@ function loadDesktop() {
         
         c.appendChild(d);
     });
+}
+
+// Folder window: opens like the All Apps menu, but only with this folder's apps and its name on top.
+function openFolderView(item) {
+    var v = document.getElementById('folder-view');
+    if(!v) return;
+    document.getElementById('folder-view-title').textContent = item.customName || 'Folder';
+    var g = document.getElementById('folder-view-grid');
+    g.innerHTML = '';
+    var count = 0;
+    (item.apps || []).forEach(function(id) {
+        var a = APPS[id];
+        if(!a) return;
+        count++;
+        var d = document.createElement('div');
+        d.className = 'drawer-item';
+        var img = document.createElement('img'); img.src = a.icon; img.style.pointerEvents = 'none';
+        var sp = document.createElement('span'); sp.textContent = a.title;
+        d.appendChild(img); d.appendChild(sp);
+        d.onclick = function(e) { e.stopPropagation(); closeFolderView(); toggleApp(id); };
+        g.appendChild(d);
+    });
+    document.getElementById('folder-view-count').textContent = count + (count === 1 ? ' app' : ' apps');
+    v.style.display = 'block';
+    setTimeout(function() { v.classList.add('open'); }, 10);
+}
+function closeFolderView() {
+    var v = document.getElementById('folder-view');
+    if(!v || !v.classList.contains('open')) return;
+    v.classList.remove('open');
+    setTimeout(function() { if(!v.classList.contains('open')) v.style.display = 'none'; }, 300);
 }
 
 function expandFolder(el, dat, idx) {
