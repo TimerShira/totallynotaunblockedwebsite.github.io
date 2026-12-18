@@ -74,6 +74,10 @@ function applyTaskbarStyle() {
     if(!d) return;
     d.classList.remove('tb-shiny', 'tb-glass', 'tb-legacy');
     d.classList.add('tb-' + sysConfig.taskbarStyle);
+    // the sidebar cards follow the same style
+    var h = document.documentElement;
+    h.classList.remove('ui-shiny', 'ui-glass', 'ui-legacy');
+    h.classList.add('ui-' + sysConfig.taskbarStyle);
 }
 applyTaskbarStyle();
 if(sysConfig.idleLock === undefined) sysConfig.idleLock = false; 
@@ -805,7 +809,7 @@ function openWindow(id) {
                         <label class="switch"><input type="checkbox" id="chk-bg" onchange="window.parent.updateSysSetting('optBg',this.checked)"><span class="slider"></span></label>
                     </div>
                     <div class="setting-card">
-                        <div class="setting-text"><b>Taskbar Style</b><small>Shiny glass, plain glass, or the old solid bar</small></div>
+                        <div class="setting-text"><b>Taskbar &amp; Card Style</b><small>Taskbar and sidebar cards: shiny glass, plain glass, or the old solid look</small></div>
                         <select id="tb-select" onchange="window.parent.updateSysSetting('taskbarStyle',this.value)">
                             <option value="shiny">Shiny</option>
                             <option value="glass">Glass</option>
