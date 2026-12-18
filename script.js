@@ -63,7 +63,11 @@ var wallpaperRegistry = {
 var sysConfig = JSON.parse(localStorage.getItem('cine_sys_config')) || {};
 if(sysConfig.optBg === undefined) sysConfig.optBg = false;
 if(sysConfig.shortBoot === undefined) sysConfig.shortBoot = false;
-if(sysConfig.wpLoop === undefined) sysConfig.wpLoop = false;
+if(sysConfig.wpLoop === undefined) sysConfig.wpLoop = true;
+// One-time switch: looping wallpapers became the default, so turn it on for people who still have the old default saved.
+if(!sysConfig.wpLoopDefaultV2) { sysConfig.wpLoop = true; sysConfig.wpLoopDefaultV2 = true; try { localStorage.setItem('cine_sys_config', JSON.stringify(sysConfig)); } catch(e) {} }
+if(sysConfig.showFps === undefined) sysConfig.showFps = false;
+applyFpsVisibility();
 if(sysConfig.idleLock === undefined) sysConfig.idleLock = false; 
 if(sysConfig.redirectConfirm === undefined) sysConfig.redirectConfirm = false; 
 if(!sysConfig.panicKey) sysConfig.panicKey = '`';
@@ -86,6 +90,7 @@ window.updateSysSetting = function(key, value) {
     if(key === 'optBg') autoOptActive = false; // the user chose this value themselves
     saveSysConfig();
     if(key === 'optBg') applySystemSettings();
+    if(key === 'showFps') applyFpsVisibility();
     if(key === 'wpLoop') updateWallpaperLoop();
 };
 
@@ -124,6 +129,83 @@ setInterval(applyCloak, 2000);
 
 var isDesktopActive = false;
 var bootActive = true;
+window.accessUnlocked = false;
+var lastWrongMsg = -1;
+
+// Access gate: the code lives in config.js (ACCESS_PASSWORD). Case does not matter.
+function checkAccessCode(e) {
+    if(e) e.preventDefault();
+    var inp = document.getElementById('access-input');
+    var msg = document.getElementById('access-msg');
+    var typed = (inp.value || '').trim().toLowerCase();
+    var real = String(typeof ACCESS_PASSWORD !== 'undefined' ? ACCESS_PASSWORD : '').trim().toLowerCase();
+    if(real !== '' && typed === real) {
+        window.accessUnlocked = true;
+        var gate = document.getElementById('access-gate');
+        var content = document.getElementById('boot-content');
+        inp.blur();
+        gate.classList.add('gate-out');           // fades the lock screen away
+        setTimeout(function() {
+            gate.style.display = 'none';
+            content.style.display = '';
+            content.classList.add('gate-in');     // the Enter TRRN screen fades in
+            var b = document.getElementById('boot-btn');
+            if(b) b.focus();
+        }, 600);
+        return false;
+    }
+    var list = (typeof WRONG_CODE_MESSAGES !== 'undefined' && WRONG_CODE_MESSAGES.length) ? WRONG_CODE_MESSAGES : ["Try again."];
+    var i = Math.floor(Math.random() * list.length);
+    if(list.length > 1 && i === lastWrongMsg) i = (i + 1) % list.length;
+    lastWrongMsg = i;
+    msg.textContent = list[i];
+    inp.value = '';
+    inp.classList.remove('wrong'); void inp.offsetWidth; inp.classList.add('wrong');
+    var vg = document.getElementById('gate-vignette');
+    if(vg) { vg.classList.remove('flash'); void vg.offsetWidth; vg.classList.add('flash'); }
+    playWrongSound();
+    return false;
+}
+
+// Short "wrong" buzzer made with the browser's audio engine (no sound file needed).
+var gateAudioCtx = null;
+function playWrongSound() {
+    try {
+        var AC = window.AudioContext || window.webkitAudioContext;
+        if(!AC) return;
+        if(!gateAudioCtx) gateAudioCtx = new AC();
+        if(gateAudioCtx.state === 'suspended') gateAudioCtx.resume();
+        var t = gateAudioCtx.currentTime;
+        var gain = gateAudioCtx.createGain();
+        gain.connect(gateAudioCtx.destination);
+        gain.gain.setValueAtTime(0.0001, t);
+        gain.gain.exponentialRampToValueAtTime(0.25, t + 0.02);
+        gain.gain.setValueAtTime(0.25, t + 0.28);
+        gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.5);
+        [[220, 0], [165, 0.16]].forEach(function(n) {
+            var o = gateAudioCtx.createOscillator();
+            o.type = 'sawtooth';
+            o.frequency.setValueAtTime(n[0], t + n[1]);
+            o.connect(gain);
+            o.start(t + n[1]);
+            o.stop(t + 0.5);
+        });
+    } catch(e) {}
+}
+// Keep the code box focused (the boot layer is only shown after DOMContentLoaded, so wait a moment),
+// and give it focus back when someone clicks anywhere on the locked screen.
+function focusAccessInput() {
+    var inp = document.getElementById('access-input');
+    if(inp && !window.accessUnlocked) inp.focus();
+}
+document.addEventListener('DOMContentLoaded', function() {
+    setTimeout(focusAccessInput, 50);
+    setTimeout(focusAccessInput, 400);
+    var layer = document.getElementById('boot-layer');
+    if(layer) layer.addEventListener('pointerdown', function(e) {
+        if(!window.accessUnlocked && e.target.id !== 'access-input') setTimeout(focusAccessInput, 0);
+    });
+});
 var enterCount = 0;
 var highestZ = 500;
 var activeWindowId = null;
@@ -157,7 +239,7 @@ async function loadDynamicResources() {
 
 window.onbeforeunload = function(e) {
     if(sysConfig.redirectConfirm) {
-        let msg = "Are you sure you want to leave? This helps block GoGuardian redirects.";
+        let msg = "Are you sure you want to leave? This helps block Securly redirects.";
         e.returnValue = msg;
         return msg;
     }
@@ -243,7 +325,7 @@ function hideAllCtx() {
 document.addEventListener('click', hideAllCtx);
 
 document.addEventListener('keydown', function(e) {
-    if(bootActive && e.key === 'Enter' && document.getElementById('boot-layer').style.display !== 'none') {
+    if(bootActive && e.key === 'Enter' && window.accessUnlocked && document.getElementById('boot-layer').style.display !== 'none') {
         enterCount++;
         if(enterCount >= 2) skipBootSequence();
         setTimeout(function(){ enterCount = 0; }, 500);
@@ -379,6 +461,11 @@ function initWallpapers() {
 
 // Applies the "optimize background" setting straight away: pause the wallpaper
 // videos when it is on, start them again when it is turned off.
+function applyFpsVisibility() {
+    let f = document.getElementById('fps-counter');
+    if(f) f.style.display = sysConfig.showFps ? 'flex' : 'none';
+}
+
 function applySystemSettings() {
     let bV = document.getElementById('bg-video');
     let lV = document.getElementById('lock-video');
@@ -451,9 +538,24 @@ window.launchLastPlayed = function() { toggleApp('files'); };
 window.resumeSpotify = function() { toggleApp('term'); };
 window.openUpdateLog = function() {
     let u = document.getElementById('update-modal');
-    if(u && u.showModal) u.showModal();
-    else if(u) u.style.display = 'flex';
+    if(!u || u.open) return;
+    if(u.showModal) u.showModal(); else u.setAttribute('open', '');
 };
+window.closeUpdateLog = function() {
+    let u = document.getElementById('update-modal');
+    if(!u) return;
+    if(u.close) u.close(); else u.removeAttribute('open');
+};
+(function(){
+    let u = document.getElementById('update-modal');
+    if(!u) return;
+    // click on the dark backdrop (outside the card) closes it
+    u.addEventListener('click', function(e){ if(e.target === u) closeUpdateLog(); });
+    let card = document.querySelector('.update-card');
+    if(card) card.addEventListener('keydown', function(e){
+        if(e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openUpdateLog(); }
+    });
+})();
 
 function updateSidebarData() {
     try {
@@ -547,6 +649,7 @@ function focusWindow(id) {
     document.querySelectorAll('.window.focused').forEach(function(x) { x.classList.remove('focused'); });
     w.classList.add('focused');
     startImmersiveMode(w);
+    WinChrome.refreshSplit(); // z-order changed: the split divider may now be covered or uncovered
 }
 
 function openWindow(id) {
@@ -568,7 +671,7 @@ function openWindow(id) {
 
         let iframeStr = dat.internal ? '<iframe id="frame-' + id + '" allowfullscreen></iframe>' : '<iframe id="frame-' + id + '" src="' + dat.path + '" allowfullscreen></iframe>';
 
-        win.innerHTML = '<div class="win-header"><div class="win-title">' + dat.title + '</div><div class="win-controls"><div class="win-btn btn-min" title="Minimize" onclick="minimizeWindow(\'' + id + '\')"></div><div class="win-btn btn-max" title="Maximize" onclick="toggleMaximize(\'' + id + '\')"></div><div class="win-btn btn-close" title="Close" onclick="closeWindow(\'' + id + '\')"></div></div></div><div class="win-body">' + iframeStr + '</div>';
+        win.innerHTML = '<div class="win-header"><div class="win-title">' + dat.title + '</div><div class="win-controls"><div class="win-btn btn-min" title="Minimize" onclick="minimizeWindow(\'' + id + '\')"></div><div class="win-btn btn-split" title="Split screen" onclick="splitScreen(\'' + id + '\')"></div><div class="win-btn btn-max" title="Maximize" onclick="toggleMaximize(\'' + id + '\')"></div><div class="win-btn btn-close" title="Close" onclick="closeWindow(\'' + id + '\')"></div></div></div><div class="win-body">' + iframeStr + '</div>';
 
         layer.appendChild(win);
         WinChrome.attach(win, id);
@@ -584,9 +687,10 @@ function openWindow(id) {
                     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
                     <style>
                         body { background: #000; color: #fff; font-family: 'Rajdhani', sans-serif; padding: 25px; margin: 0; outline: none; }
+                        body { background: radial-gradient(120% 80% at 50% -10%, #1b1b22 0%, #0a0a0d 60%) fixed; }
                         * { outline: none; -webkit-tap-highlight-color: transparent; }
-                        h2 { border-bottom: 2px solid #333; padding-bottom: 10px; font-weight: 700; letter-spacing: 1px; }
-                        .setting-card { background: #111; border: 1px solid #333; padding: 15px; border-radius: 10px; margin-bottom: 12px; display: flex; justify-content: space-between; align-items: center; }
+                        h2 { border-bottom: 1px solid rgba(255,255,255,0.12); padding-bottom: 10px; font-weight: 700; letter-spacing: 1px; }
+                        .setting-card { background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1); padding: 15px 18px; border-radius: 14px; margin-bottom: 12px; display: flex; justify-content: space-between; align-items: center; }
                         .setting-text { display: flex; flex-direction: column; }
                         .setting-text b { color: #fff; font-size: 15px; }
                         .setting-text small { color: #888; font-size: 13px; }
@@ -607,6 +711,10 @@ function openWindow(id) {
                         <label class="switch"><input type="checkbox" id="chk-bg" onchange="window.parent.updateSysSetting('optBg',this.checked)"><span class="slider"></span></label>
                     </div>
                     <div class="setting-card">
+                        <div class="setting-text"><b>FPS Counter</b><small>Shows the frame rate in the corner</small></div>
+                        <label class="switch"><input type="checkbox" id="chk-fps" onchange="window.parent.updateSysSetting('showFps',this.checked)"><span class="slider"></span></label>
+                    </div>
+                    <div class="setting-card">
                         <div class="setting-text"><b>Fast Boot</b><small>Skips the startup sequence</small></div>
                         <label class="switch"><input type="checkbox" id="chk-boot" onchange="window.parent.updateSysSetting('shortBoot',this.checked)"><span class="slider"></span></label>
                     </div>
@@ -615,7 +723,7 @@ function openWindow(id) {
                         <label class="switch"><input type="checkbox" id="chk-idle" onchange="window.parent.updateSysSetting('idleLock',this.checked)"><span class="slider"></span></label>
                     </div>
                     <div class="setting-card">
-                        <div class="setting-text"><b>Redirect Confirmation</b><small>Helps Protect Against GoGuardian tracking!</small></div>
+                        <div class="setting-text"><b>Redirect Confirmation</b><small>Helps Protect Against Securly tracking!</small></div>
                         <label class="switch"><input type="checkbox" id="chk-redir" onchange="window.parent.updateSysSetting('redirectConfirm',this.checked)"><span class="slider"></span></label>
                     </div>
                     <div class="setting-card">
@@ -634,6 +742,7 @@ function openWindow(id) {
                     <script>
                         var prefs = window.parent.sysConfig;
                         document.getElementById('chk-bg').checked = prefs.optBg;
+                        document.getElementById('chk-fps').checked = prefs.showFps;
                         document.getElementById('chk-boot').checked = prefs.shortBoot;
                         document.getElementById('chk-idle').checked = prefs.idleLock;
                         document.getElementById('chk-redir').checked = prefs.redirectConfirm;
@@ -658,6 +767,7 @@ function closeWindow(id) {
     if(w) w.remove();
     if(activeWindowId === id) activeWindowId = null;
     endImmersiveMode();
+    WinChrome.refreshSplit();
 }
 
 function minimizeWindow(id) {
@@ -669,6 +779,7 @@ function minimizeWindow(id) {
         if(activeWindowId === id) activeWindowId = null;
     }
     endImmersiveMode();
+    WinChrome.refreshSplit();
 }
 
 // Only a maximized window takes over the screen (dock slides away, title bar

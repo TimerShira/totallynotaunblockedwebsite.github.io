@@ -29,7 +29,14 @@
 <div id="bottom-trigger" aria-hidden="true"></div>
 
 <section id="boot-layer" aria-label="System Boot Sequence">
-  <div id="boot-content">
+  <div id="gate-vignette" aria-hidden="true"></div>
+  <form id="access-gate" autocomplete="off" onsubmit="return checkAccessCode(event)">
+    <h1 class="gate-title">Enter Code To Gain Access</h1>
+    <p class="gate-sub">added for unwanted leakers to get in</p>
+    <input id="access-input" type="text" placeholder="Code" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Access code">
+    <p id="access-msg" aria-live="polite"></p>
+  </form>
+  <div id="boot-content" style="display:none">
     <h1 class="boot-logo">TRRN+</h1>
     <p class="boot-sub">TRRN-Hub Softwares // V2</p>
     <button id="boot-btn" onclick="startBootSequence()" tabindex="1">Enter TRRN</button>
@@ -282,7 +289,7 @@
       <li>Wallpaper engine now fully supports PNG, MOV, and MP4.</li>
       <li>Added Taskbar Pin/Unpin capability for all apps.</li>
     </ul>
-    <button class="modal__btn" onclick="document.getElementById('update-modal').style.display='none'">Dismiss</button>
+    <button class="modal__btn" onclick="closeUpdateLog()">Dismiss</button>
   </article>
 </dialog>
 
@@ -336,7 +343,7 @@
   <div class="config__card">
     <div class="config__info">
       <i class="fas fa-shield-alt config__icon"></i>
-      <div class="config__text"><strong>Redirect Confirmation</strong><small>Helps protect against GoGuardian</small></div>
+      <div class="config__text"><strong>Redirect Confirmation</strong><small>Helps protect against Securly</small></div>
     </div>
     <label class="switch"><input type="checkbox" id="chk-redir" onchange="window.parent.updateSysSetting('redirectConfirm',this.checked)"><span class="slider"></span></label>
   </div>
@@ -382,6 +389,7 @@
   </div>
 </template>
 
+<script src="config.js"></script>
 <script src="windows.js"></script>
 <script src="script.js"></script>
 </body>

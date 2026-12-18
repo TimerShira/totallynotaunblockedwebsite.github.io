@@ -98,7 +98,9 @@ var WinChrome = (function () {
     function usableHeight() {
         var dock = document.getElementById('dock-container');
         if (dock && !dock.classList.contains('dock-hidden')) {
-            var top = dock.getBoundingClientRect().top;
+            // offsetTop is the dock's layout position; unlike getBoundingClientRect it
+            // ignores the slide in/out transform, so it is right even mid-animation.
+            var top = dock.offsetTop;
             if (top > MIN_H * 2) return Math.floor(top - 8);
         }
         return window.innerHeight;
@@ -147,6 +149,252 @@ var WinChrome = (function () {
         win._geo = r;
         apply(win);
         persist(win);
+        refreshSplit();
+    }
+
+    // ---- Split screen ---------------------------------------------------
+    // Two windows filling the left and right halves, side by side. The title bar
+    // "split" button (or dropping a window on a side edge) snaps one window to a
+    // half and opens a picker for the other half. A divider between the two halves
+    // resizes both at once.
+    var picker = null;
+    var pickerCleanup = null;
+    var divider = null;
+
+    function closeSplitPicker() {
+        if (picker) { picker.remove(); picker = null; }
+        if (pickerCleanup) { pickerCleanup(); pickerCleanup = null; }
+    }
+
+    // Puts an app (opening it if needed) into one half of the screen.
+    function placeInHalf(id, side) {
+        var win = document.getElementById('win-' + id);
+        if (!win) {
+            openWindow(id);
+            win = document.getElementById('win-' + id);
+        }
+        if (!win || !win._geo) return null;
+        win.classList.remove('minimized');
+        win.classList.add('active');
+        if (win.classList.contains('maximized')) setMaximized(win, false, true);
+        applySnap(win, side);
+        focusWindow(id);
+        return win;
+    }
+
+    function openSplitPicker(side, anchorId) {
+        closeSplitPicker();
+        var r = zoneRect(side);
+        if (!r) return;
+
+        picker = document.createElement('div');
+        picker.id = 'split-picker';
+        picker.setAttribute('role', 'dialog');
+        picker.setAttribute('aria-label', 'Choose an app for the other half of the screen');
+        picker.style.left = r.x + 'px';
+        picker.style.top = r.y + 'px';
+        picker.style.width = r.w + 'px';
+        picker.style.height = r.h + 'px';
+
+        var head = document.createElement('div');
+        head.className = 'sp-head';
+        var title = document.createElement('span');
+        title.textContent = 'Pick an app for this side';
+        var x = document.createElement('button');
+        x.type = 'button';
+        x.className = 'sp-close';
+        x.title = 'Close';
+        x.setAttribute('aria-label', 'Close');
+        x.textContent = '\u00d7';
+        x.onclick = closeSplitPicker;
+        head.appendChild(title);
+        head.appendChild(x);
+
+        var grid = document.createElement('div');
+        grid.className = 'sp-grid';
+
+        var openIds = Array.prototype.map.call(document.querySelectorAll('.window'), function (w) { return w.dataset.appId; })
+            .filter(function (id) { return id && id !== anchorId && APPS[id]; });
+        var otherIds = Object.keys(APPS).filter(function (id) { return id !== anchorId && openIds.indexOf(id) < 0; });
+
+        function label(text) {
+            var l = document.createElement('div');
+            l.className = 'sp-sub';
+            l.textContent = text;
+            grid.appendChild(l);
+        }
+        function tile(id, isOpen) {
+            var app = APPS[id];
+            var b = document.createElement('button');
+            b.type = 'button';
+            b.className = 'sp-tile';
+            b.dataset.app = id;
+            if (app.icon) {
+                var im = document.createElement('img');
+                im.src = app.icon;
+                im.alt = '';
+                im.loading = 'lazy';
+                im.onerror = function () { im.remove(); };
+                b.appendChild(im);
+            }
+            var t = document.createElement('span');
+            t.textContent = app.title || id;
+            b.appendChild(t);
+            if (isOpen) {
+                var tag = document.createElement('em');
+                tag.className = 'sp-tag';
+                tag.textContent = 'open';
+                b.appendChild(tag);
+            }
+            b.onclick = function () {
+                closeSplitPicker();
+                placeInHalf(id, side);
+                refreshSplit();
+            };
+            grid.appendChild(b);
+        }
+        if (openIds.length) { label('Open windows'); openIds.forEach(function (id) { tile(id, true); }); }
+        if (otherIds.length) { label(openIds.length ? 'Apps' : 'Choose an app'); otherIds.forEach(function (id) { tile(id, false); }); }
+
+        picker.appendChild(head);
+        picker.appendChild(grid);
+        document.body.appendChild(picker);
+
+        function onKey(e) { if (e.key === 'Escape') closeSplitPicker(); }
+        function onOutside(e) { if (picker && !picker.contains(e.target)) closeSplitPicker(); }
+        // A click inside an app's frame never reaches this page, but it moves keyboard
+        // focus into the frame, which shows up here as a window blur.
+        function onBlur() {
+            setTimeout(function () {
+                var el = document.activeElement;
+                if (picker && el && el.tagName === 'IFRAME') closeSplitPicker();
+            }, 0);
+        }
+        document.addEventListener('keydown', onKey);
+        document.addEventListener('pointerdown', onOutside, true);
+        window.addEventListener('blur', onBlur);
+        pickerCleanup = function () {
+            document.removeEventListener('keydown', onKey);
+            document.removeEventListener('pointerdown', onOutside, true);
+            window.removeEventListener('blur', onBlur);
+        };
+        var first = grid.querySelector('.sp-tile');
+        if (first) first.focus({ preventScroll: true });
+    }
+
+    function sameRect(a, b) {
+        return Math.abs(a.x - b.x) <= 1 && Math.abs(a.y - b.y) <= 1 && Math.abs(a.w - b.w) <= 1 && Math.abs(a.h - b.h) <= 1;
+    }
+
+    // After a window lands in a half: if the other half is already taken, the two
+    // form a split; otherwise offer to fill it.
+    function offerSplit(win, zone) {
+        if (zone !== 'left' && zone !== 'right') { refreshSplit(); return; }
+        var other = zone === 'left' ? 'right' : 'left';
+        var want = zoneRect(other);
+        var taken = Array.prototype.some.call(document.querySelectorAll('.window.active:not(.minimized):not(.maximized)'), function (w) {
+            return w !== win && w._geo && sameRect(w._geo, want);
+        });
+        refreshSplit();
+        if (!taken) openSplitPicker(other, win.dataset.appId);
+    }
+
+    // The two visible windows (if any) that tile the screen's full width side by side.
+    function findSplitPair() {
+        var W = window.innerWidth;
+        var wins = Array.prototype.filter.call(document.querySelectorAll('.window.active:not(.minimized):not(.maximized)'), function (w) { return w._geo; });
+        var best = null;
+        wins.forEach(function (L) {
+            if (Math.abs(L._geo.x) > 1) return;
+            wins.forEach(function (R) {
+                if (R === L) return;
+                var gl = L._geo, gr = R._geo;
+                if (Math.abs(gr.x - (gl.x + gl.w)) > 1 || Math.abs(gr.x + gr.w - W) > 1) return;
+                if (Math.abs(gl.y - gr.y) > 1 || Math.abs(gl.h - gr.h) > 1) return;
+                var z = Math.max(+L.style.zIndex || 0, +R.style.zIndex || 0);
+                if (!best || z > best.z) best = { l: L, r: R, z: z };
+            });
+        });
+        return best;
+    }
+
+    function hideDivider() {
+        if (divider) { divider.style.display = 'none'; divider._pair = null; }
+    }
+
+    function ensureDivider() {
+        if (divider) return divider;
+        divider = document.createElement('div');
+        divider.id = 'split-divider';
+        divider.title = 'Drag to resize both windows';
+        document.body.appendChild(divider);
+
+        divider.addEventListener('pointerdown', function (e) {
+            var pair = divider._pair;
+            if (e.button !== 0 || !pair) return;
+            e.preventDefault();
+            divider.setPointerCapture(e.pointerId);
+            document.body.classList.add('win-interacting');
+            document.body.dataset.resizeDir = 'e';
+
+            function onMove(ev) {
+                var W = window.innerWidth;
+                var x = Math.round(Math.min(Math.max(ev.clientX, MIN_W), Math.max(MIN_W, W - MIN_W)));
+                pair.l._geo.w = x;
+                pair.r._geo.x = x;
+                pair.r._geo.w = W - x;
+                apply(pair.l);
+                apply(pair.r);
+                divider.style.left = (x - 4) + 'px';
+            }
+            function onEnd(ev) {
+                divider.removeEventListener('pointermove', onMove);
+                divider.removeEventListener('pointerup', onEnd);
+                divider.removeEventListener('pointercancel', onEnd);
+                if (divider.hasPointerCapture(ev.pointerId)) divider.releasePointerCapture(ev.pointerId);
+                document.body.classList.remove('win-interacting');
+                delete document.body.dataset.resizeDir;
+                persist(pair.l);
+                persist(pair.r);
+                refreshSplit();
+            }
+            divider.addEventListener('pointermove', onMove);
+            divider.addEventListener('pointerup', onEnd);
+            divider.addEventListener('pointercancel', onEnd);
+        });
+        return divider;
+    }
+
+    // Shows the divider while a left/right pair is in place, hides it otherwise.
+    function refreshSplit() {
+        var pair = findSplitPair();
+        if (!pair) { hideDivider(); return; }
+        var d = ensureDivider();
+        var gl = pair.l._geo;
+        d.style.left = (gl.w - 4) + 'px';
+        d.style.top = gl.y + 'px';
+        d.style.height = gl.h + 'px';
+        d.style.display = 'block';
+        // Another window stacked above the pair and covering the seam? Then don't draw
+        // the divider on top of it. This uses window positions and stacking order, not
+        // hit-testing, so it is right even while windows are still animating.
+        var seamX = gl.w, seamY = gl.y + Math.floor(gl.h / 2);
+        var zMin = Math.min(+pair.l.style.zIndex || 0, +pair.r.style.zIndex || 0);
+        var covered = Array.prototype.some.call(document.querySelectorAll('.window.active:not(.minimized)'), function (w) {
+            if (w === pair.l || w === pair.r || (+w.style.zIndex || 0) < zMin) return false;
+            if (w.classList.contains('maximized')) return true;
+            var g = w._geo;
+            return g && seamX >= g.x && seamX <= g.x + g.w && seamY >= g.y && seamY <= g.y + g.h;
+        });
+        if (covered) { hideDivider(); return; }
+        d._pair = pair;
+        d.style.pointerEvents = 'auto';
+    }
+
+    function splitScreen(id) {
+        var win = placeInHalf(id, 'left');
+        if (!win) return;
+        offerSplit(win, 'left');
     }
 
     function syncMaxButton(win) {
@@ -164,6 +412,7 @@ var WinChrome = (function () {
         syncMaxButton(win);
         persist(win);
         if (win.dataset.appId === activeWindowId) startImmersiveMode(win);
+        refreshSplit();
     }
 
     function wireDrag(win) {
@@ -171,6 +420,7 @@ var WinChrome = (function () {
 
         header.addEventListener('pointerdown', function (e) {
             if (e.button !== 0 || e.target.closest('.win-controls')) return;
+            closeSplitPicker();
             focusWindow(win.dataset.appId);
 
             var startX = e.clientX;
@@ -206,6 +456,7 @@ var WinChrome = (function () {
                 var g = clampGeo({ x: origin.x + dx, y: origin.y + dy, w: win._geo.w, h: win._geo.h });
                 win._geo = g;
                 apply(win);
+                refreshSplit(); // a window pulled out of a split takes the divider away
                 zone = snapZone(ev.clientX, ev.clientY);
                 showSnapPreview(zone);
             }
@@ -218,8 +469,8 @@ var WinChrome = (function () {
                 document.body.classList.remove('win-interacting');
                 showSnapPreview(null);
                 if (!moved) return;
-                if (zone && ev.type === 'pointerup') applySnap(win, zone);
-                else persist(win);
+                if (zone && ev.type === 'pointerup') { applySnap(win, zone); offerSplit(win, zone); }
+                else { persist(win); refreshSplit(); }
             }
 
             header.addEventListener('pointermove', onMove);
@@ -278,6 +529,7 @@ var WinChrome = (function () {
                     }
                     win._geo = g;
                     apply(win);
+                    refreshSplit();
                 }
 
                 function onEnd(ev) {
@@ -322,6 +574,8 @@ var WinChrome = (function () {
             win._geo = clampGeo(win._geo);
             apply(win);
         });
+        closeSplitPicker();
+        refreshSplit();
     });
 
     // Clicks inside an app's iframe never reach this page, but the iframe takes
@@ -335,8 +589,12 @@ var WinChrome = (function () {
         }, 0);
     });
 
-    return { attach: attach, setMaximized: setMaximized };
+    return { attach: attach, setMaximized: setMaximized, refreshSplit: refreshSplit, splitScreen: splitScreen };
 })();
+
+function splitScreen(id) {
+    WinChrome.splitScreen(id);
+}
 
 function toggleMaximize(id) {
     var win = document.getElementById('win-' + id);
