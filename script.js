@@ -547,6 +547,7 @@ function focusWindow(id) {
     document.querySelectorAll('.window.focused').forEach(function(x) { x.classList.remove('focused'); });
     w.classList.add('focused');
     startImmersiveMode(w);
+    WinChrome.refreshSplit(); // z-order changed: the split divider may now be covered or uncovered
 }
 
 function openWindow(id) {
@@ -568,7 +569,7 @@ function openWindow(id) {
 
         let iframeStr = dat.internal ? '<iframe id="frame-' + id + '" allowfullscreen></iframe>' : '<iframe id="frame-' + id + '" src="' + dat.path + '" allowfullscreen></iframe>';
 
-        win.innerHTML = '<div class="win-header"><div class="win-title">' + dat.title + '</div><div class="win-controls"><div class="win-btn btn-min" title="Minimize" onclick="minimizeWindow(\'' + id + '\')"></div><div class="win-btn btn-max" title="Maximize" onclick="toggleMaximize(\'' + id + '\')"></div><div class="win-btn btn-close" title="Close" onclick="closeWindow(\'' + id + '\')"></div></div></div><div class="win-body">' + iframeStr + '</div>';
+        win.innerHTML = '<div class="win-header"><div class="win-title">' + dat.title + '</div><div class="win-controls"><div class="win-btn btn-min" title="Minimize" onclick="minimizeWindow(\'' + id + '\')"></div><div class="win-btn btn-split" title="Split screen" onclick="splitScreen(\'' + id + '\')"></div><div class="win-btn btn-max" title="Maximize" onclick="toggleMaximize(\'' + id + '\')"></div><div class="win-btn btn-close" title="Close" onclick="closeWindow(\'' + id + '\')"></div></div></div><div class="win-body">' + iframeStr + '</div>';
 
         layer.appendChild(win);
         WinChrome.attach(win, id);
@@ -658,6 +659,7 @@ function closeWindow(id) {
     if(w) w.remove();
     if(activeWindowId === id) activeWindowId = null;
     endImmersiveMode();
+    WinChrome.refreshSplit();
 }
 
 function minimizeWindow(id) {
@@ -669,6 +671,7 @@ function minimizeWindow(id) {
         if(activeWindowId === id) activeWindowId = null;
     }
     endImmersiveMode();
+    WinChrome.refreshSplit();
 }
 
 // Only a maximized window takes over the screen (dock slides away, title bar

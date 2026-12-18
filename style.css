@@ -925,3 +925,27 @@ input:checked + .slider:before { transform: translateX(20px); background-color: 
 .wp-del { position: absolute; top: 6px; right: 6px; z-index: 2; width: 26px; height: 26px; padding: 0; border-radius: 50%; border: 1px solid #666; background: rgba(0,0,0,0.75); color: #fff; font-size: 11px; cursor: pointer; display: flex; align-items: center; justify-content: center; opacity: 0; transition: 0.2s; }
 .wp-card:hover .wp-del, .wp-del:focus-visible { opacity: 1; }
 .wp-del:hover { background: #fff; color: #000; }
+
+/* ---- Split screen ---- */
+/* Title bar button: a square with a line down the middle. */
+.btn-split { background: #444; border: 1px solid #666; }
+.btn-split:hover { background: #888; transform: scale(1.15); }
+.btn-split::before { content: ''; width: 9px; height: 8px; border: 2px solid currentColor; border-radius: 2px; box-sizing: border-box; background: linear-gradient(to right, transparent 38%, currentColor 38%, currentColor 62%, transparent 62%); }
+
+/* Picker that fills the empty half after a window is snapped to the other. */
+#split-picker { position: fixed; z-index: 960; box-sizing: border-box; padding: 16px; display: flex; flex-direction: column; gap: 14px; background: rgba(10,10,10,0.94); border: 1px solid #444; border-radius: 12px; box-shadow: 0 20px 50px rgba(0,0,0,0.6); backdrop-filter: blur(10px); animation: sp-in 0.2s ease; }
+@keyframes sp-in { from { opacity: 0; transform: scale(0.98); } to { opacity: 1; transform: none; } }
+.sp-head { display: flex; justify-content: space-between; align-items: center; font-family: var(--font-header); font-size: 12px; letter-spacing: 2px; text-transform: uppercase; color: #aaa; }
+.sp-close { background: none; border: none; color: #aaa; font-size: 22px; line-height: 1; cursor: pointer; padding: 0 4px; }
+.sp-close:hover { color: #fff; }
+.sp-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 10px; overflow-y: auto; align-content: start; padding-right: 2px; }
+.sp-sub { grid-column: 1 / -1; font-size: 11px; letter-spacing: 1px; text-transform: uppercase; color: #777; margin-top: 2px; }
+.sp-tile { position: relative; display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 14px 8px 10px; background: #151515; border: 1px solid #333; border-radius: 10px; color: #ddd; font-size: 12px; text-align: center; cursor: pointer; }
+.sp-tile:hover, .sp-tile:focus-visible { background: #222; border-color: #fff; outline: none; }
+.sp-tile img { width: 44px; height: 44px; border-radius: 10px; object-fit: cover; }
+.sp-tag { position: absolute; top: 6px; right: 6px; font-style: normal; font-size: 9px; letter-spacing: 1px; text-transform: uppercase; color: #7fd; }
+
+/* Draggable divider between two windows split left/right. */
+#split-divider { position: fixed; z-index: 955; width: 8px; display: none; cursor: ew-resize; touch-action: none; }
+#split-divider::after { content: ''; position: absolute; left: 3px; top: 50%; width: 2px; height: 48px; margin-top: -24px; border-radius: 2px; background: rgba(255,255,255,0.35); transition: all 0.15s; }
+#split-divider:hover::after, body[data-resize-dir] #split-divider::after { height: 80px; margin-top: -40px; background: #fff; }
