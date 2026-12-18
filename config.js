@@ -35,7 +35,7 @@ var WRONG_CODE_MESSAGES = [
     "each fail is each step someone gets closer to your house.",
     "getting boring in here..",
     "AND HE SACRAFICES... HIS GUESSES!!",
-    "WEBSITE REQUIRES 10$",
+    "WEBSITE REQUIRES $10",
     "I am literally just lines of code and I'm still smarter than you.",
     "I'm telling the developer what you're doing right now.",
     "I know the password, and no, I'm not telling you.",
