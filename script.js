@@ -59,7 +59,7 @@ var wallpaperRegistry = {
     "Yuta": {id: "Yuta", name: "Yuta", url: "Videos/Yuta.mp4", locked: false},
     "Desktop": {id: "Desktop", name: "Desktop Lines", url: "Videos/Desktop.mp4", locked: false},
     "minimalistic": {id: "minimalistic", name: "Minimal", url: "Videos/minimalistic.png", locked: false},
-    "whitespace": {id: "whitespace", name: "Whitespace", url: "Videos/whitespace.png", locked: false}
+    "whitespace": {id: "whitespace", name: "Whitespace", url: "Videos/whitespace.png", locked: false},
     "raincity": {id: "raincity", name: "RainCity", url: "Videos/raincity.png", locked: false}
 };
 
