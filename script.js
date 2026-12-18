@@ -43,7 +43,7 @@ var wallpaperRegistry = {
     "F-1": {id: "F-1", name: "F-1 Formula", url: "Videos/F-1.mp4", locked: false},
     "Gojo-Sukuna": {id: "Gojo-Sukuna", name: "Gojo vs Sukuna", url: "Videos/Gojo-Sukuna.mp4", locked: false},
     "Hunt": {id: "Hunt", name: "Hunt Showdown 2", url: "Videos/Hunt.mp4", locked: false},
-    "cherryblossom": {id: "cherryblossom", name: "Cherryblossom", url: "Videos/cherryblossom.png", locked: false},
+    "cherryblossom": {id: "cherryblossom", name: "Minecraft 01", url: "Videos/cherryblossom.png", locked: false},
     "Minecraft02": {id: "Minecraft02", name: "Minecraft 02", url: "Videos/Minecraft02.mp4", locked: false},
     "Minecraftchill": {id: "Minecraft03", name: "Minecraft 03", url: "Videos/Minecraft03.mp4", locked: false},
     "snowfall": {id: "snowfall", name: "Snowfall", url: "Videos/snowfall.mp4", locked: false},
