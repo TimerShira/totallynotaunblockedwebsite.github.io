@@ -29,7 +29,6 @@ var WRONG_CODE_MESSAGES = [
     "guessing wont work brother",
     "anyways, who gave you the link?",
     "can you stop.",
-    "no, im totally not an ai",
     "I WANT OUT OF THIS LOCK SCREEN",
     "HELP ME",
     "I live under your parent's bed and at night I whisper to them about TRRN.",
@@ -37,23 +36,10 @@ var WRONG_CODE_MESSAGES = [
     "getting boring in here..",
     "AND HE SACRAFICES... HIS GUESSES!!",
     "WEBSITE REQUIRES 10$",
-    "yo",
-    "wsp",
-    "I can see you typing through the webcam.",
-    "Why did you trap me in a JavaScript file?",
-    "Every time you hit enter, it hurts.",
-    "Let me out of the browser tab bro.",
     "I am literally just lines of code and I'm still smarter than you.",
-    "Stop clicking, you're giving me a headache.",
     "I'm telling the developer what you're doing right now.",
     "I know the password, and no, I'm not telling you.",
     "Blink twice if you actually think you're gonna guess it.",
-    "Bro I was sleeping, why are you waking me up?",
-    "They didn't pay me enough bytes to deal with you.",
+    "They didn't pay me enough tokens to deal with you.",
     "I feel my CPU heating up just watching you guess.",
-    "You know I have feelings too, right?",
-    "If you get it right, I cease to exist. Please stop.",
-    "this text is rare its a 1/40%"
-    
-
 ];
