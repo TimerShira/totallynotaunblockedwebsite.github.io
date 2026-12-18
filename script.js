@@ -131,6 +131,7 @@ var isDesktopActive = false;
 var bootActive = true;
 window.accessUnlocked = false;
 var lastWrongMsg = -1;
+var lastWrongAt = 0;
 
 // Access gate: the code lives in config.js (ACCESS_PASSWORD). Case does not matter.
 function checkAccessCode(e) {
@@ -154,6 +155,10 @@ function checkAccessCode(e) {
         }, 600);
         return false;
     }
+    // Holding Enter (or mashing it) must not spam the buzzer: one wrong try per cooldown.
+    var now = Date.now();
+    if(now - lastWrongAt < 1000) return false;
+    lastWrongAt = now;
     var list = (typeof WRONG_CODE_MESSAGES !== 'undefined' && WRONG_CODE_MESSAGES.length) ? WRONG_CODE_MESSAGES : ["Try again."];
     var i = Math.floor(Math.random() * list.length);
     if(list.length > 1 && i === lastWrongMsg) i = (i + 1) % list.length;
@@ -198,6 +203,10 @@ function focusAccessInput() {
     var inp = document.getElementById('access-input');
     if(inp && !window.accessUnlocked) inp.focus();
 }
+document.addEventListener('keydown', function(e) {
+    // key auto-repeat from holding Enter on the code box is ignored completely
+    if(e.repeat && e.key === 'Enter' && e.target && e.target.id === 'access-input') e.preventDefault();
+}, true);
 document.addEventListener('DOMContentLoaded', function() {
     setTimeout(focusAccessInput, 50);
     setTimeout(focusAccessInput, 400);
@@ -252,6 +261,30 @@ document.addEventListener("DOMContentLoaded", function() {
     loadDesktop();
     updateSidebarData();
 });
+
+// Dock icons grow as the cursor gets close (like a macOS dock).
+(function() {
+    var MAX = 1.5, RANGE = 120;
+    function reset(dock) {
+        dock.querySelectorAll('.dock-item').forEach(function(it) { it.style.transform = ''; });
+    }
+    document.addEventListener('DOMContentLoaded', function() {
+        var dock = document.getElementById('dock-container');
+        if(!dock) return;
+        dock.addEventListener('mousemove', function(e) {
+            if(dock.classList.contains('dock-hidden')) return;
+            dock.querySelectorAll('.dock-item').forEach(function(it) {
+                var r = it.getBoundingClientRect();
+                // measure from the item's un-scaled centre so the effect doesn't feed back on itself
+                var d = Math.abs(e.clientX - (r.left + r.width / 2));
+                var t = Math.max(0, 1 - d / RANGE);
+                var k = 1 + (MAX - 1) * (0.5 - 0.5 * Math.cos(Math.PI * t));
+                it.style.transform = 'translateY(' + (-(k - 1) * 18).toFixed(1) + 'px) scale(' + k.toFixed(3) + ')';
+            });
+        });
+        dock.addEventListener('mouseleave', function() { reset(dock); });
+    });
+})();
 
 function renderUI() {
     let dock = document.getElementById('dock-container');
@@ -686,26 +719,33 @@ function openWindow(id) {
                     <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@900&family=Rajdhani:wght@400;600;700&display=swap" rel="stylesheet">
                     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
                     <style>
-                        body { background: #000; color: #fff; font-family: 'Rajdhani', sans-serif; padding: 25px; margin: 0; outline: none; }
-                        body { background: radial-gradient(120% 80% at 50% -10%, #1b1b22 0%, #0a0a0d 60%) fixed; }
-                        * { outline: none; -webkit-tap-highlight-color: transparent; }
-                        h2 { border-bottom: 1px solid rgba(255,255,255,0.12); padding-bottom: 10px; font-weight: 700; letter-spacing: 1px; }
-                        .setting-card { background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1); padding: 15px 18px; border-radius: 14px; margin-bottom: 12px; display: flex; justify-content: space-between; align-items: center; }
+                        :root { --hair: rgba(255,255,255,0.14); }
+                        html, body { background: transparent; }
+                        body { color: #fff; font-family: 'Rajdhani', sans-serif; padding: 26px 28px 34px; margin: 0; outline: none; letter-spacing: 0.3px; }
+                        * { outline: none; -webkit-tap-highlight-color: transparent; box-sizing: border-box; }
+                        h2 { font-family: 'Orbitron', 'Rajdhani', sans-serif; font-weight: 900; font-size: 20px; letter-spacing: 4px; margin: 0 0 6px; text-shadow: 0 0 24px rgba(255,255,255,0.25); }
+                        .sub { color: #9a9aa5; font-size: 13px; letter-spacing: 1px; margin: 0 0 22px; padding-bottom: 14px; border-bottom: 1px solid var(--hair); }
+                        .group { font-family: 'Orbitron', sans-serif; font-size: 10px; letter-spacing: 3px; color: #8d8d99; margin: 22px 4px 10px; text-transform: uppercase; }
+                        .setting-card { position: relative; background: linear-gradient(160deg, rgba(255,255,255,0.14), rgba(255,255,255,0.04) 35%, rgba(255,255,255,0.03)); border: 1px solid var(--hair); box-shadow: inset 0 1px 0 rgba(255,255,255,0.18), 0 8px 24px rgba(0,0,0,0.25); padding: 14px 18px; border-radius: 16px; margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center; gap: 16px; transition: background .2s, border-color .2s; }
+                        .setting-card:hover { border-color: rgba(255,255,255,0.28); }
                         .setting-text { display: flex; flex-direction: column; }
-                        .setting-text b { color: #fff; font-size: 15px; }
-                        .setting-text small { color: #888; font-size: 13px; }
-                        .switch { position: relative; display: inline-block; width: 40px; height: 20px; }
+                        .setting-text b { color: #fff; font-size: 16px; font-weight: 700; letter-spacing: 0.6px; }
+                        .setting-text small { color: #a8a8b3; font-size: 13px; }
+                        .switch { position: relative; display: inline-block; width: 44px; height: 24px; flex: none; }
                         .switch input { opacity: 0; width: 0; height: 0; }
-                        .slider { position: absolute; cursor: pointer; inset: 0; background-color: #444; transition: .3s; border-radius: 34px; }
-                        .slider:before { position: absolute; content: ""; height: 14px; width: 14px; left: 3px; bottom: 3px; background-color: #fff; transition: .3s; border-radius: 50%; }
-                        input:checked + .slider { background-color: #fff; }
+                        .slider { position: absolute; cursor: pointer; inset: 0; background: rgba(255,255,255,0.16); border: 1px solid var(--hair); transition: .3s; border-radius: 34px; }
+                        .slider:before { position: absolute; content: ""; height: 16px; width: 16px; left: 3px; top: 3px; background-color: #fff; transition: .3s; border-radius: 50%; box-shadow: 0 2px 6px rgba(0,0,0,0.5); }
+                        input:checked + .slider { background: #fff; }
                         input:checked + .slider:before { transform: translateX(20px); background-color: #000; }
-                        input[type="text"], select { background: #222; color: #fff; border: 1px solid #444; padding: 6px; border-radius: 6px; }
-                        input:focus, select:focus { border-color: #888; }
+                        input[type="text"], select { background: rgba(0,0,0,0.35); color: #fff; border: 1px solid var(--hair); padding: 8px 12px; border-radius: 10px; font-family: 'Rajdhani', sans-serif; font-size: 14px; font-weight: 600; }
+                        select option { background: #15151b; color: #fff; }
+                        input:focus, select:focus { border-color: rgba(255,255,255,0.5); box-shadow: 0 0 16px rgba(255,255,255,0.12); }
                     </style>
                 </head>
                 <body>
                     <h2>SYSTEM CONFIGURATION</h2>
+                    <p class="sub">Tune how TRRN-OS looks, runs and protects you.</p>
+                    <div class="group">Display &amp; performance</div>
                     <div class="setting-card">
                         <div class="setting-text"><b>Optimized Background</b><small>Disables video background</small></div>
                         <label class="switch"><input type="checkbox" id="chk-bg" onchange="window.parent.updateSysSetting('optBg',this.checked)"><span class="slider"></span></label>
@@ -714,6 +754,7 @@ function openWindow(id) {
                         <div class="setting-text"><b>FPS Counter</b><small>Shows the frame rate in the corner</small></div>
                         <label class="switch"><input type="checkbox" id="chk-fps" onchange="window.parent.updateSysSetting('showFps',this.checked)"><span class="slider"></span></label>
                     </div>
+                    <div class="group">Startup</div>
                     <div class="setting-card">
                         <div class="setting-text"><b>Fast Boot</b><small>Skips the startup sequence</small></div>
                         <label class="switch"><input type="checkbox" id="chk-boot" onchange="window.parent.updateSysSetting('shortBoot',this.checked)"><span class="slider"></span></label>
@@ -722,6 +763,7 @@ function openWindow(id) {
                         <div class="setting-text"><b>Idle Lock Screen</b><small>Locks system when away for 3 minutes</small></div>
                         <label class="switch"><input type="checkbox" id="chk-idle" onchange="window.parent.updateSysSetting('idleLock',this.checked)"><span class="slider"></span></label>
                     </div>
+                    <div class="group">Privacy &amp; safety</div>
                     <div class="setting-card">
                         <div class="setting-text"><b>Redirect Confirmation</b><small>Helps Protect Against Securly tracking!</small></div>
                         <label class="switch"><input type="checkbox" id="chk-redir" onchange="window.parent.updateSysSetting('redirectConfirm',this.checked)"><span class="slider"></span></label>
