@@ -129,6 +129,37 @@ setInterval(applyCloak, 2000);
 
 var isDesktopActive = false;
 var bootActive = true;
+window.accessUnlocked = false;
+var lastWrongMsg = -1;
+
+// Access gate: the code lives in config.js (ACCESS_PASSWORD). Case does not matter.
+function checkAccessCode(e) {
+    if(e) e.preventDefault();
+    var inp = document.getElementById('access-input');
+    var msg = document.getElementById('access-msg');
+    var typed = (inp.value || '').trim().toLowerCase();
+    var real = String(typeof ACCESS_PASSWORD !== 'undefined' ? ACCESS_PASSWORD : '').trim().toLowerCase();
+    if(real !== '' && typed === real) {
+        window.accessUnlocked = true;
+        document.getElementById('access-gate').style.display = 'none';
+        document.getElementById('boot-content').style.display = '';
+        var b = document.getElementById('boot-btn');
+        if(b) b.focus();
+        return false;
+    }
+    var list = (typeof WRONG_CODE_MESSAGES !== 'undefined' && WRONG_CODE_MESSAGES.length) ? WRONG_CODE_MESSAGES : ["Try again."];
+    var i = Math.floor(Math.random() * list.length);
+    if(list.length > 1 && i === lastWrongMsg) i = (i + 1) % list.length;
+    lastWrongMsg = i;
+    msg.textContent = list[i];
+    inp.value = '';
+    inp.classList.remove('wrong'); void inp.offsetWidth; inp.classList.add('wrong');
+    return false;
+}
+document.addEventListener('DOMContentLoaded', function() {
+    var inp = document.getElementById('access-input');
+    if(inp) inp.focus();
+});
 var enterCount = 0;
 var highestZ = 500;
 var activeWindowId = null;
@@ -162,7 +193,7 @@ async function loadDynamicResources() {
 
 window.onbeforeunload = function(e) {
     if(sysConfig.redirectConfirm) {
-        let msg = "Are you sure you want to leave? This helps block GoGuardian redirects.";
+        let msg = "Are you sure you want to leave? This helps block Securly redirects.";
         e.returnValue = msg;
         return msg;
     }
@@ -248,7 +279,7 @@ function hideAllCtx() {
 document.addEventListener('click', hideAllCtx);
 
 document.addEventListener('keydown', function(e) {
-    if(bootActive && e.key === 'Enter' && document.getElementById('boot-layer').style.display !== 'none') {
+    if(bootActive && e.key === 'Enter' && window.accessUnlocked && document.getElementById('boot-layer').style.display !== 'none') {
         enterCount++;
         if(enterCount >= 2) skipBootSequence();
         setTimeout(function(){ enterCount = 0; }, 500);
@@ -646,7 +677,7 @@ function openWindow(id) {
                         <label class="switch"><input type="checkbox" id="chk-idle" onchange="window.parent.updateSysSetting('idleLock',this.checked)"><span class="slider"></span></label>
                     </div>
                     <div class="setting-card">
-                        <div class="setting-text"><b>Redirect Confirmation</b><small>Helps Protect Against GoGuardian tracking!</small></div>
+                        <div class="setting-text"><b>Redirect Confirmation</b><small>Helps Protect Against Securly tracking!</small></div>
                         <label class="switch"><input type="checkbox" id="chk-redir" onchange="window.parent.updateSysSetting('redirectConfirm',this.checked)"><span class="slider"></span></label>
                     </div>
                     <div class="setting-card">

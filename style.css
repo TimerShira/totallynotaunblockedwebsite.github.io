@@ -1046,3 +1046,21 @@ body { -webkit-font-smoothing: antialiased; letter-spacing: 0.2px; }
 }
 .wp-card { border-radius: 14px; }
 .d-label { letter-spacing: 0.4px; }
+
+/* Access code gate (shown before the Enter TRRN screen) */
+#access-gate {
+    position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+    width: min(420px, 90vw); text-align: center; z-index: 3;
+}
+.gate-title { font-family: var(--font-header); font-size: 1.5rem; color: #fff; letter-spacing: 4px; text-transform: uppercase; text-shadow: 0 0 30px rgba(255,255,255,0.2); margin-bottom: 8px; }
+.gate-sub { font-size: 0.85rem; color: #777; letter-spacing: 1px; margin-bottom: 28px; }
+#access-input {
+    width: 100%; padding: 14px 18px; text-align: center; font-family: var(--font-main); font-size: 20px; letter-spacing: 6px;
+    color: #fff; background: rgba(255,255,255,0.06); border: 1px solid var(--hairline); border-radius: 14px;
+    -webkit-backdrop-filter: var(--frost); backdrop-filter: var(--frost); transition: border-color 0.2s, box-shadow 0.2s;
+    user-select: text; -webkit-user-select: text;
+}
+#access-input:focus { border-color: var(--hairline-hi); box-shadow: 0 0 25px rgba(255,255,255,0.08); }
+#access-input.wrong { border-color: #c44; animation: gate-shake 0.35s; }
+#access-msg { min-height: 1.6em; margin-top: 16px; font-size: 1.05rem; color: #ccc; font-weight: 600; }
+@keyframes gate-shake { 0%,100% { transform: translateX(0); } 25% { transform: translateX(-8px); } 75% { transform: translateX(8px); } }

@@ -29,7 +29,13 @@
 <div id="bottom-trigger" aria-hidden="true"></div>
 
 <section id="boot-layer" aria-label="System Boot Sequence">
-  <div id="boot-content">
+  <form id="access-gate" autocomplete="off" onsubmit="return checkAccessCode(event)">
+    <h1 class="gate-title">Enter Code To Gain Access</h1>
+    <p class="gate-sub">added for unwanted leakers to get in</p>
+    <input id="access-input" type="password" placeholder="Code" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Access code">
+    <p id="access-msg" aria-live="polite"></p>
+  </form>
+  <div id="boot-content" style="display:none">
     <h1 class="boot-logo">TRRN+</h1>
     <p class="boot-sub">TRRN-Hub Softwares // V2</p>
     <button id="boot-btn" onclick="startBootSequence()" tabindex="1">Enter TRRN</button>
@@ -336,7 +342,7 @@
   <div class="config__card">
     <div class="config__info">
       <i class="fas fa-shield-alt config__icon"></i>
-      <div class="config__text"><strong>Redirect Confirmation</strong><small>Helps protect against GoGuardian</small></div>
+      <div class="config__text"><strong>Redirect Confirmation</strong><small>Helps protect against Securly</small></div>
     </div>
     <label class="switch"><input type="checkbox" id="chk-redir" onchange="window.parent.updateSysSetting('redirectConfirm',this.checked)"><span class="slider"></span></label>
   </div>
@@ -382,6 +388,7 @@
   </div>
 </template>
 
+<script src="config.js"></script>
 <script src="windows.js"></script>
 <script src="script.js"></script>
 </body>
