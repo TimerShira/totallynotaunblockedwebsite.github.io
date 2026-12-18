@@ -18,7 +18,7 @@ var WRONG_CODE_MESSAGES = [
     "Nice try, leaker.",
     "Atp just do your work 😭",
     "Imagine working hard just to find this 🙏",
-    "Not even close.",
+    "Hint: the code is about how bad you are at trying to get in my website",
     "Imagine thinking that would work.",
     "Access denied. Skill issue.",
     "BRO THERES OTHER WEBSITES 😭🙏 ",
