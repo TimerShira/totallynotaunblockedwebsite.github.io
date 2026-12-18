@@ -83,6 +83,24 @@ function applyTaskbarStyle() {
     h.classList.add('ui-' + sysConfig.taskbarStyle);
 }
 applyTaskbarStyle();
+if(['dark','light','auto'].indexOf(sysConfig.theme) < 0) sysConfig.theme = 'dark';
+// Dark / Light / Match system. data-theme on <html> always holds the resolved value.
+function applyTheme() {
+    var t = sysConfig.theme;
+    if(t === 'auto') t = (window.matchMedia && matchMedia('(prefers-color-scheme: light)').matches) ? 'light' : 'dark';
+    document.documentElement.setAttribute('data-theme', t === 'light' ? 'light' : 'dark');
+    // keep an open Settings window in step
+    try {
+        var f = document.querySelector('#win-settings iframe');
+        if(f && f.contentDocument) f.contentDocument.documentElement.setAttribute('data-theme', document.documentElement.getAttribute('data-theme'));
+    } catch(e) {}
+}
+applyTheme();
+if(window.matchMedia) {
+    var themeMq = matchMedia('(prefers-color-scheme: light)');
+    var onThemeMq = function() { if(sysConfig.theme === 'auto') applyTheme(); };
+    if(themeMq.addEventListener) themeMq.addEventListener('change', onThemeMq); else if(themeMq.addListener) themeMq.addListener(onThemeMq);
+}
 if(sysConfig.idleLock === undefined) sysConfig.idleLock = false; 
 if(sysConfig.redirectConfirm === undefined) sysConfig.redirectConfirm = false; 
 if(!sysConfig.panicKey) sysConfig.panicKey = '`';
@@ -107,6 +125,7 @@ window.updateSysSetting = function(key, value) {
     if(key === 'optBg') applySystemSettings();
     if(key === 'showFps') applyFpsVisibility();
     if(key === 'taskbarStyle') applyTaskbarStyle();
+    if(key === 'theme') applyTheme();
     if(key === 'wpLoop') updateWallpaperLoop();
 };
 
@@ -152,6 +171,7 @@ var lastWrongAt = 0;
 // Access gate: the code lives in config.js (ACCESS_PASSWORD). Case does not matter.
 function checkAccessCode(e) {
     if(e) e.preventDefault();
+    if(typeof ACCESS_PASSWORD === 'undefined') console.error('config.js did not load: it probably has a typo (a missing or extra quote, or a missing comma). Nobody can unlock until it is fixed.');
     var inp = document.getElementById('access-input');
     var msg = document.getElementById('access-msg');
     var typed = (inp.value || '').trim().toLowerCase();
@@ -345,6 +365,22 @@ document.addEventListener("DOMContentLoaded", function() {
         }
     });
 })();
+
+// Dots under dock icons: bright = focused app, normal = open, small = minimized.
+function syncDockDots() {
+    document.querySelectorAll('#dock-container .dock-item[data-id]').forEach(function(it) {
+        var w = document.getElementById('win-' + it.dataset.id);
+        it.classList.toggle('is-open', !!w);
+        it.classList.toggle('is-min', !!w && w.classList.contains('minimized'));
+        it.classList.toggle('is-active', !!w && w.classList.contains('focused') && !w.classList.contains('minimized'));
+    });
+}
+document.addEventListener('DOMContentLoaded', function() {
+    var wl = document.getElementById('windows-layer'), dk = document.getElementById('dock-container');
+    if(wl) new MutationObserver(syncDockDots).observe(wl, { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'id'] });
+    if(dk) new MutationObserver(syncDockDots).observe(dk, { childList: true });
+    syncDockDots();
+});
 
 function renderUI() {
     let dock = document.getElementById('dock-container');
@@ -801,6 +837,19 @@ function openWindow(id) {
                         input[type="text"], select { background: rgba(0,0,0,0.35); color: #fff; border: 1px solid var(--hair); padding: 8px 12px; border-radius: 10px; font-family: 'Rajdhani', sans-serif; font-size: 14px; font-weight: 600; }
                         select option { background: #15151b; color: #fff; }
                         input:focus, select:focus { border-color: rgba(255,255,255,0.5); box-shadow: 0 0 16px rgba(255,255,255,0.12); }
+                        html[data-theme="light"] { --hair: rgba(0,0,0,0.14); }
+                        html[data-theme="light"] body { color: #14141a; }
+                        html[data-theme="light"] h2 { text-shadow: none; }
+                        html[data-theme="light"] .sub, html[data-theme="light"] .group { color: #5a5a66; }
+                        html[data-theme="light"] .setting-card { background: linear-gradient(160deg, rgba(255,255,255,0.9), rgba(255,255,255,0.5)); box-shadow: inset 0 1px 0 #fff, 0 6px 18px rgba(0,0,0,0.08); }
+                        html[data-theme="light"] .setting-card:hover { border-color: rgba(0,0,0,0.3); }
+                        html[data-theme="light"] .setting-text b { color: #14141a; }
+                        html[data-theme="light"] .setting-text small { color: #5a5a66; }
+                        html[data-theme="light"] .slider { background: rgba(0,0,0,0.18); }
+                        html[data-theme="light"] input:checked + .slider { background: #14141a; }
+                        html[data-theme="light"] input:checked + .slider:before { background-color: #fff; }
+                        html[data-theme="light"] input[type="text"], html[data-theme="light"] select { background: rgba(255,255,255,0.8); color: #14141a; }
+                        html[data-theme="light"] select option { background: #fff; color: #14141a; }
                     </style>
                 </head>
                 <body>
@@ -810,6 +859,14 @@ function openWindow(id) {
                     <div class="setting-card">
                         <div class="setting-text"><b>Optimized Background</b><small>Disables video background</small></div>
                         <label class="switch"><input type="checkbox" id="chk-bg" onchange="window.parent.updateSysSetting('optBg',this.checked)"><span class="slider"></span></label>
+                    </div>
+                    <div class="setting-card">
+                        <div class="setting-text"><b>Theme</b><small>Dark, light, or follow your device</small></div>
+                        <select id="theme-select" onchange="window.parent.updateSysSetting('theme',this.value)">
+                            <option value="dark">Dark</option>
+                            <option value="light">Light</option>
+                            <option value="auto">Match system</option>
+                        </select>
                     </div>
                     <div class="setting-card">
                         <div class="setting-text"><b>Taskbar &amp; Card Style</b><small>Taskbar, cards, title bars, pop-ups and folders: shiny glass, plain glass, or the old solid look</small></div>
@@ -854,6 +911,8 @@ function openWindow(id) {
                         var prefs = window.parent.sysConfig;
                         document.getElementById('chk-bg').checked = prefs.optBg;
                         document.getElementById('tb-select').value = prefs.taskbarStyle;
+                        document.getElementById('theme-select').value = prefs.theme;
+                        try { document.documentElement.setAttribute('data-theme', window.parent.document.documentElement.getAttribute('data-theme')); } catch(e) {}
                         document.getElementById('chk-fps').checked = prefs.showFps;
                         document.getElementById('chk-boot').checked = prefs.shortBoot;
                         document.getElementById('chk-idle').checked = prefs.idleLock;
@@ -876,7 +935,13 @@ function openWindow(id) {
 
 function closeWindow(id) {
     let w = document.getElementById('win-' + id);
-    if(w) w.remove();
+    if(w) {
+        // fade and shrink away, then remove. It stops being 'win-<id>' right away so the app can be reopened at once.
+        w.id = 'closing-' + id;
+        w.classList.remove('active', 'focused', 'header-visible');
+        w.classList.add('closing');
+        setTimeout(function() { if(w.parentNode) w.remove(); }, 260);
+    }
     if(activeWindowId === id) activeWindowId = null;
     endImmersiveMode();
     WinChrome.refreshSplit();
@@ -885,6 +950,15 @@ function closeWindow(id) {
 function minimizeWindow(id) {
     let w = document.getElementById('win-' + id);
     if(w) {
+        // slide toward this app's dock icon (falls back to sliding down)
+        let di = document.querySelector('.dock-item[data-id="' + id + '"]');
+        if(di) {
+            let wr = w.getBoundingClientRect(), dr = di.getBoundingClientRect();
+            w.style.setProperty('--mx', Math.round((dr.left + dr.width / 2) - (wr.left + wr.width / 2)) + 'px');
+            w.style.setProperty('--my', Math.round((dr.top + dr.height / 2) - (wr.top + wr.height / 2)) + 'px');
+        } else {
+            w.style.removeProperty('--mx'); w.style.removeProperty('--my');
+        }
         w.classList.add('minimized');
         w.classList.remove('active');
         w.classList.remove('focused');
@@ -908,7 +982,7 @@ function startImmersiveMode(win) {
 
 // After a window closes or minimizes, focus whichever visible window is on top.
 function endImmersiveMode() {
-    let aw = Array.from(document.querySelectorAll('.window.active:not(.minimized)'));
+    let aw = Array.from(document.querySelectorAll('.window.active:not(.minimized):not(.closing)'));
     if(aw.length === 0) {
         document.getElementById('dock-container').classList.remove('dock-hidden');
         activeWindowId = null;

@@ -3,6 +3,11 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <title>TRRN-OS +</title>
+  <script>
+    (function(){try{var c=JSON.parse(localStorage.getItem('cine_sys_config'))||{};var t=c.theme||'dark';
+    if(t==='auto')t=(window.matchMedia&&matchMedia('(prefers-color-scheme: light)').matches)?'light':'dark';
+    document.documentElement.setAttribute('data-theme',t==='light'?'light':'dark');}catch(e){document.documentElement.setAttribute('data-theme','dark');}})();
+  </script>
   <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@900&family=Rajdhani:wght@400;600;700&display=swap" rel="stylesheet">
   
   
@@ -192,6 +197,7 @@
 
 <menu id="desktop-context-menu" class="os-context-menu" role="menu">
   <li class="ctx-item" role="menuitem" tabindex="0" onclick="openWallpaperMenu(); document.getElementById('desktop-context-menu').style.display='none';"><i class="fas fa-image fa-fw"></i> Change Wallpaper</li>
+  <li class="ctx-item" id="ctx-add-widget" role="menuitem" tabindex="0" onclick="Widgets.openPicker(); document.getElementById('desktop-context-menu').style.display='none';"><i class="fas fa-shapes fa-fw"></i> Add Widget</li>
   <li class="ctx-separator" role="separator"></li>
   <li class="ctx-row" role="none">
     <button class="ctx-btn" onclick="toggleDesktopSize(true)" title="Large Icons (Hide Names)"><i class="fas fa-expand-arrows-alt"></i></button>
@@ -400,6 +406,7 @@
 
 <script src="config.js"></script>
 <script src="windows.js"></script>
+<script src="widgets.js"></script>
 <script src="script.js"></script>
 </body>
 </html>
