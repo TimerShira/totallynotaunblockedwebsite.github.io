@@ -1159,3 +1159,34 @@ html.ui-legacy .sidebar__card {
 html.ui-legacy .sidebar__card:hover { background: rgba(30, 30, 30, 0.9); border-color: #fff; }
 html.ui-legacy .sidebar__card, html.ui-legacy .sidebar__card * { text-shadow: none; }
 html.ui-legacy .sidebar__title { text-shadow: none; }
+
+/* ---- Everything glass follows the Taskbar & Card Style setting ----
+   shiny = default look above; glass = frosted, no shine; legacy = old solid dark look */
+html.ui-glass .window .win-header,
+html.ui-glass .window.maximized .win-header { background: rgba(24, 24, 31, 0.66); box-shadow: none; }
+html.ui-glass .window:not(.focused) .win-header { background: rgba(24, 24, 31, 0.5); }
+html.ui-glass .modal__content, html.ui-glass .faq-box, html.ui-glass #wallpaper-menu,
+html.ui-glass .desktop-app.expanded-folder, html.ui-glass .folder-view-inner,
+html.ui-glass #split-picker, html.ui-glass .toast-notification, html.ui-glass #fps-counter,
+html.ui-glass #win-settings .win-body {
+    background: rgba(22, 22, 29, 0.72);
+    -webkit-backdrop-filter: var(--frost); backdrop-filter: var(--frost);
+    border-color: rgba(255,255,255,0.14);
+    box-shadow: 0 16px 48px rgba(0,0,0,0.4);
+}
+
+html.ui-legacy .window .win-header,
+html.ui-legacy .window.maximized .win-header,
+html.ui-legacy .window:not(.focused) .win-header { background: #111; -webkit-backdrop-filter: none; backdrop-filter: none; border-bottom: 1px solid #333; box-shadow: none; }
+html.ui-legacy .win-title, html.ui-legacy .window:not(.focused) .win-title { text-shadow: none; }
+html.ui-legacy .modal__content, html.ui-legacy .faq-box, html.ui-legacy #wallpaper-menu,
+html.ui-legacy .desktop-app.expanded-folder, html.ui-legacy .folder-view-inner,
+html.ui-legacy #split-picker, html.ui-legacy .toast-notification, html.ui-legacy #fps-counter,
+html.ui-legacy #win-settings .win-body {
+    background: rgba(12, 12, 12, 0.96);
+    -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
+    border: 1px solid #333; border-radius: 12px; box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+}
+html.ui-legacy #fps-counter { border-radius: 8px; text-shadow: none; }
+html.ui-legacy .folder-view-inner { border-radius: 16px; }
+html.ui-legacy #win-settings .win-body { border-radius: 0 0 13px 13px; border-width: 0; box-shadow: none; }

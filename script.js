@@ -809,7 +809,7 @@ function openWindow(id) {
                         <label class="switch"><input type="checkbox" id="chk-bg" onchange="window.parent.updateSysSetting('optBg',this.checked)"><span class="slider"></span></label>
                     </div>
                     <div class="setting-card">
-                        <div class="setting-text"><b>Taskbar &amp; Card Style</b><small>Taskbar and sidebar cards: shiny glass, plain glass, or the old solid look</small></div>
+                        <div class="setting-text"><b>Taskbar &amp; Card Style</b><small>Taskbar, cards, title bars, pop-ups and folders: shiny glass, plain glass, or the old solid look</small></div>
                         <select id="tb-select" onchange="window.parent.updateSysSetting('taskbarStyle',this.value)">
                             <option value="shiny">Shiny</option>
                             <option value="glass">Glass</option>
