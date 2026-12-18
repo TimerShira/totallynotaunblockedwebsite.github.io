@@ -688,6 +688,8 @@ window.closeUpdateLog = function() {
 })();
 
 function updateSidebarData() {
+    // The old fixed sidebar is gone; these cards now live in home screen widgets (widgets.js).
+    if(!document.getElementById('last-game-name')) return;
     try {
         let ps = JSON.parse(localStorage.getItem('ps_purchased'));
         if(ps && ps.length > 0) document.getElementById('last-game-name').innerText = "PS5 Library Ready";
@@ -1018,7 +1020,8 @@ document.addEventListener('mouseover', function(e) {
     let w = activeWindowId && document.getElementById('win-' + activeWindowId);
     if(!w || !w.classList.contains('maximized')) return;
     if(e.target.closest('.win-header')) w.classList.add('header-visible');
-    else if(!e.target.closest('#top-trigger')) w.classList.remove('header-visible');
+    // keep it while the pointer is still in the top strip: the bar is sliding in under the cursor
+    else if(!e.target.closest('#top-trigger') && e.clientY > 44) w.classList.remove('header-visible');
 });
 
 var desktopLayout = JSON.parse(localStorage.getItem('cine_desktop_v2')) || [];

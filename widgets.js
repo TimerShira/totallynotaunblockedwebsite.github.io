@@ -12,8 +12,14 @@
         clock:    { label: 'Clock',    icon: 'fa-clock',          w: 230, h: 120 },
         calendar: { label: 'Calendar', icon: 'fa-calendar-alt',   w: 270, h: 270 },
         text:     { label: 'Text',     icon: 'fa-font',           w: 240, h: 130 },
-        image:    { label: 'Image',    icon: 'fa-image',          w: 260, h: 190 }
+        image:    { label: 'Image',    icon: 'fa-image',          w: 260, h: 190 },
+        // quick-access cards (these used to be the fixed right sidebar)
+        lastgame:  { label: 'Jump Back In', icon: 'fa-gamepad',      w: 300, h: 84, card: true, action: function () { if (window.launchLastPlayed) window.launchLastPlayed(); } },
+        quickplay: { label: 'Quick Play',   icon: 'fa-music',        w: 300, h: 84, card: true, action: function () { if (window.resumeSpotify) window.resumeSpotify(); } },
+        updatelog: { label: 'Update Log',   icon: 'fa-scroll',       w: 300, h: 72, card: true, action: function () { if (window.openUpdateLog) window.openUpdateLog(); } }
     };
+    var GAME_ICON = 'https://cdn-icons-png.flaticon.com/512/732/732244.png';
+    var SPOTIFY_ICON = 'https://cdn.pixabay.com/photo/2016/10/22/00/15/spotify-1759471_1280.jpg';
     var BG = { glass: 'Glass', solid: 'Solid', none: 'Transparent' };
     var MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 
@@ -176,6 +182,45 @@
         }
     }
 
+    function cardData(type) {
+        if (type === 'lastgame') {
+            var name = 'No Recent Game';
+            try { var ps = JSON.parse(localStorage.getItem('ps_purchased')); if (ps && ps.length > 0) name = 'PS5 Library Ready'; } catch (e) {}
+            return { icon: GAME_ICON, name: name, sub: 'PS5 Emu' };
+        }
+        if (type === 'quickplay') {
+            var d = { icon: SPOTIFY_ICON, name: 'Not Playing', sub: 'Spotify', play: true };
+            try {
+                var sp = JSON.parse(localStorage.getItem('cinify_cache'));
+                var k = sp ? Object.keys(sp) : [];
+                if (k.length > 0) { var t = sp[k[k.length - 1]]; d.name = t.title || 'Liked Song'; if (t.cover) d.icon = t.cover; }
+            } catch (e) {}
+            return d;
+        }
+        return { icon: '', name: 'Update Log', sub: 'View latest patches', chevron: true };
+    }
+    function fillCard(w, body) {
+        var d = cardData(w.type);
+        var card = body.querySelector('.wg-card');
+        if (!card) {
+            body.textContent = '';
+            card = h('div', 'wg-card');
+            var im = h('img', 'wg-card-icon'); im.alt = ''; im.draggable = false;
+            var info = h('div', 'wg-card-info');
+            info.appendChild(h('strong'));
+            info.appendChild(h('small'));
+            card.appendChild(im); card.appendChild(info);
+            var tail = h('i', 'fas wg-card-tail');
+            card.appendChild(tail);
+            body.appendChild(card);
+        }
+        var img = card.children[0], info2 = card.children[1], tail2 = card.children[2];
+        if (d.icon) { img.style.display = ''; if (img.getAttribute('src') !== d.icon) img.src = d.icon; } else { img.style.display = 'none'; }
+        if (info2.children[0].textContent !== d.name) info2.children[0].textContent = d.name;
+        if (info2.children[1].textContent !== d.sub) info2.children[1].textContent = d.sub;
+        tail2.className = 'fas wg-card-tail ' + (d.play ? 'fa-play' : (d.chevron ? 'fa-chevron-right' : ''));
+    }
+
     function fillContent(w) {
         var el = els[w.id];
         if (!el) return;
@@ -183,6 +228,7 @@
         if (w.type === 'clock') fillClock(w, body);
         else if (w.type === 'calendar') fillCalendar(w, body);
         else if (w.type === 'text') fillText(w, body);
+        else if (TYPES[w.type].card) fillCard(w, body);
         else fillImage(w, body);
     }
 
@@ -199,6 +245,7 @@
         el.classList.add('wg-bg-' + (BG[w.o.bg] ? w.o.bg : 'glass'));
         el.style.color = w.o.color || '';
         el.dataset.type = w.type;
+        if (TYPES[w.type].action) el.dataset.action = '1';
     }
 
     function build(w) {
@@ -248,6 +295,7 @@
                 el.removeEventListener('pointercancel', up);
                 el.classList.remove('wg-dragging');
                 if (moved) save();
+                else if (TYPES[w.type].action) TYPES[w.type].action();
             }
             el.addEventListener('pointermove', mv);
             el.addEventListener('pointerup', up);
@@ -278,7 +326,7 @@
             rz.addEventListener('pointercancel', up);
         });
         el.addEventListener('dblclick', function (e) {
-            if (e.target.closest('button, .wg-resize')) return;
+            if (e.target.closest('button, .wg-resize') || TYPES[w.type].action) return;
             openEditor(w.id);
         });
         el.addEventListener('contextmenu', function (e) {
@@ -287,7 +335,7 @@
             openMenu(e.clientX, e.clientY, w.id);
         });
         el.addEventListener('keydown', function (e) {
-            if (e.key === 'Enter' && e.target === el) openEditor(w.id);
+            if (e.key === 'Enter' && e.target === el) { if (TYPES[w.type].action) TYPES[w.type].action(); else openEditor(w.id); }
             if (e.key === 'Delete' && e.target === el) removeWidget(w.id);
         });
     }
@@ -536,10 +584,13 @@
     }
 
     /* ---------- clock tick ---------- */
+    var tickN = 0;
     function tick() {
         var today = new Date().toDateString();
+        tickN++;
         widgets.forEach(function (w) {
             if (w.type === 'clock') fillContent(w);
+            if (TYPES[w.type].card && tickN % 5 === 0) fillContent(w);
             if (w.type === 'calendar' && w._day !== today) { w._day = today; w._view = null; fillContent(w); }
         });
     }
