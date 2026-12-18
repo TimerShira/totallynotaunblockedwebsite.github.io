@@ -58,7 +58,7 @@ var wallpaperRegistry = {
     "BlackHole": {id: "BlackHole", name: "Black Hole", url: "Videos/BlackHole.mp4", locked: false},
     "Yuta": {id: "Yuta", name: "Yuta", url: "Videos/Yuta.mp4", locked: false},
     "Desktop": {id: "Desktop", name: "Desktop Lines", url: "Videos/Desktop.mp4", locked: false},
-    "minimalistic": {id: "minimal", name: "Minimal", url: "Videos/minimal.png", locked: false},
+    "minimalistic": {id: "minimalistic", name: "Minimal", url: "Videos/minimalistic.png", locked: false},
     "whitespace": {id: "whitespace", name: "Whitespace", url: "Videos/whitespace.png", locked: false}
 };
 
