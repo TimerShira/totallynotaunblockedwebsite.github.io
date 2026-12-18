@@ -16,11 +16,11 @@ var WRONG_CODE_MESSAGES = [
     "Try again.",
     "😂",
     "Nice try, leaker.",
-    "Nope. 😂😂",
-    "Wrong. Go bother someone else.",
+    "Atp just do your work 😭",
+    "Imagine working hard just to find this 🙏",
     "Not even close.",
-    "Imagine thinking that would work. 💀",
+    "Imagine thinking that would work.",
     "Access denied. Skill issue.",
-    "Keep guessing, we've got all day.",
-    "🤡"
+    "BRO THERES OTHER WEBSITES 😭🙏 ",
+    "Try your best bro"
 ];
