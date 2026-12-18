@@ -57,7 +57,9 @@ var wallpaperRegistry = {
     "Gojo": {id: "Gojo", name: "Gojo", url: "Videos/Gojo.mp4", locked: false},
     "BlackHole": {id: "BlackHole", name: "Black Hole", url: "Videos/BlackHole.mp4", locked: false},
     "Yuta": {id: "Yuta", name: "Yuta", url: "Videos/Yuta.mp4", locked: false},
-    "Desktop": {id: "Desktop", name: "Desktop Lines", url: "Videos/Desktop.mp4", locked: false}
+    "Desktop": {id: "Desktop", name: "Desktop Lines", url: "Videos/Desktop.mp4", locked: false},
+    "minimalistic": {id: "minimal", name: "Minimal", url: "Videos/minimal.mp4", locked: false},
+    "whitespace": {id: "whitespace", name: "Whitespace", url: "Videos/whitespace.mp4", locked: false}
 };
 
 var sysConfig = JSON.parse(localStorage.getItem('cine_sys_config')) || {};
