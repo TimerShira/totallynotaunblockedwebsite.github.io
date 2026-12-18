@@ -451,9 +451,24 @@ window.launchLastPlayed = function() { toggleApp('files'); };
 window.resumeSpotify = function() { toggleApp('term'); };
 window.openUpdateLog = function() {
     let u = document.getElementById('update-modal');
-    if(u && u.showModal) u.showModal();
-    else if(u) u.style.display = 'flex';
+    if(!u || u.open) return;
+    if(u.showModal) u.showModal(); else u.setAttribute('open', '');
 };
+window.closeUpdateLog = function() {
+    let u = document.getElementById('update-modal');
+    if(!u) return;
+    if(u.close) u.close(); else u.removeAttribute('open');
+};
+(function(){
+    let u = document.getElementById('update-modal');
+    if(!u) return;
+    // click on the dark backdrop (outside the card) closes it
+    u.addEventListener('click', function(e){ if(e.target === u) closeUpdateLog(); });
+    let card = document.querySelector('.update-card');
+    if(card) card.addEventListener('keydown', function(e){
+        if(e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openUpdateLog(); }
+    });
+})();
 
 function updateSidebarData() {
     try {
