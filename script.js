@@ -63,7 +63,11 @@ var wallpaperRegistry = {
 var sysConfig = JSON.parse(localStorage.getItem('cine_sys_config')) || {};
 if(sysConfig.optBg === undefined) sysConfig.optBg = false;
 if(sysConfig.shortBoot === undefined) sysConfig.shortBoot = false;
-if(sysConfig.wpLoop === undefined) sysConfig.wpLoop = false;
+if(sysConfig.wpLoop === undefined) sysConfig.wpLoop = true;
+// One-time switch: looping wallpapers became the default, so turn it on for people who still have the old default saved.
+if(!sysConfig.wpLoopDefaultV2) { sysConfig.wpLoop = true; sysConfig.wpLoopDefaultV2 = true; try { localStorage.setItem('cine_sys_config', JSON.stringify(sysConfig)); } catch(e) {} }
+if(sysConfig.showFps === undefined) sysConfig.showFps = false;
+applyFpsVisibility();
 if(sysConfig.idleLock === undefined) sysConfig.idleLock = false; 
 if(sysConfig.redirectConfirm === undefined) sysConfig.redirectConfirm = false; 
 if(!sysConfig.panicKey) sysConfig.panicKey = '`';
@@ -86,6 +90,7 @@ window.updateSysSetting = function(key, value) {
     if(key === 'optBg') autoOptActive = false; // the user chose this value themselves
     saveSysConfig();
     if(key === 'optBg') applySystemSettings();
+    if(key === 'showFps') applyFpsVisibility();
     if(key === 'wpLoop') updateWallpaperLoop();
 };
 
@@ -379,6 +384,11 @@ function initWallpapers() {
 
 // Applies the "optimize background" setting straight away: pause the wallpaper
 // videos when it is on, start them again when it is turned off.
+function applyFpsVisibility() {
+    let f = document.getElementById('fps-counter');
+    if(f) f.style.display = sysConfig.showFps ? 'flex' : 'none';
+}
+
 function applySystemSettings() {
     let bV = document.getElementById('bg-video');
     let lV = document.getElementById('lock-video');
@@ -600,9 +610,10 @@ function openWindow(id) {
                     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
                     <style>
                         body { background: #000; color: #fff; font-family: 'Rajdhani', sans-serif; padding: 25px; margin: 0; outline: none; }
+                        body { background: radial-gradient(120% 80% at 50% -10%, #1b1b22 0%, #0a0a0d 60%) fixed; }
                         * { outline: none; -webkit-tap-highlight-color: transparent; }
-                        h2 { border-bottom: 2px solid #333; padding-bottom: 10px; font-weight: 700; letter-spacing: 1px; }
-                        .setting-card { background: #111; border: 1px solid #333; padding: 15px; border-radius: 10px; margin-bottom: 12px; display: flex; justify-content: space-between; align-items: center; }
+                        h2 { border-bottom: 1px solid rgba(255,255,255,0.12); padding-bottom: 10px; font-weight: 700; letter-spacing: 1px; }
+                        .setting-card { background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1); padding: 15px 18px; border-radius: 14px; margin-bottom: 12px; display: flex; justify-content: space-between; align-items: center; }
                         .setting-text { display: flex; flex-direction: column; }
                         .setting-text b { color: #fff; font-size: 15px; }
                         .setting-text small { color: #888; font-size: 13px; }
@@ -621,6 +632,10 @@ function openWindow(id) {
                     <div class="setting-card">
                         <div class="setting-text"><b>Optimized Background</b><small>Disables video background</small></div>
                         <label class="switch"><input type="checkbox" id="chk-bg" onchange="window.parent.updateSysSetting('optBg',this.checked)"><span class="slider"></span></label>
+                    </div>
+                    <div class="setting-card">
+                        <div class="setting-text"><b>FPS Counter</b><small>Shows the frame rate in the corner</small></div>
+                        <label class="switch"><input type="checkbox" id="chk-fps" onchange="window.parent.updateSysSetting('showFps',this.checked)"><span class="slider"></span></label>
                     </div>
                     <div class="setting-card">
                         <div class="setting-text"><b>Fast Boot</b><small>Skips the startup sequence</small></div>
@@ -650,6 +665,7 @@ function openWindow(id) {
                     <script>
                         var prefs = window.parent.sysConfig;
                         document.getElementById('chk-bg').checked = prefs.optBg;
+                        document.getElementById('chk-fps').checked = prefs.showFps;
                         document.getElementById('chk-boot').checked = prefs.shortBoot;
                         document.getElementById('chk-idle').checked = prefs.idleLock;
                         document.getElementById('chk-redir').checked = prefs.redirectConfirm;
