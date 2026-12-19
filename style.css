@@ -1566,3 +1566,20 @@ html[data-theme="light"] #app-drawer .drawer-grid { scrollbar-color: rgba(0,0,0,
 html.dragging-lite .window, html.dragging-lite .win-header, html.dragging-lite #dock-container, html.dragging-lite .widget, html.dragging-lite #hud-top { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
 
 #app-drawer { flex-direction: column; }
+
+/* robot (Azonix) headings back, readable Rajdhani for the small text */
+.gate-title, .boot-logo, #boot-btn, .l-day { font-family: var(--font-header); font-weight: normal; }
+.gate-sub, #access-input, #access-msg, #boot-content .boot-sub, .boot__hint, .l-date, .l-time, .lock-hint { font-family: var(--font-main); font-weight: 700; }
+.gate-title { font-size: clamp(1.2rem, 3.6vw, 1.8rem); letter-spacing: .14em; text-indent: .14em; white-space: nowrap; }
+.gate-sub { font-size: clamp(1rem, 2.6vw, 1.2rem); letter-spacing: .12em; color: rgba(255,255,255,.78); }
+#access-input { font-size: 24px; letter-spacing: .3em; text-indent: .3em; }
+#access-input::placeholder { font-size: 17px; letter-spacing: .2em; font-weight: 600; }
+#access-msg { font-size: 1.25rem; }
+.boot-logo { font-size: clamp(1.8rem, 5vw, 2.8rem); letter-spacing: .2em; text-indent: .2em; }
+#boot-btn { font-size: .95rem; letter-spacing: .2em; text-indent: .2em; }
+#boot-content .boot-sub { font-size: 1.1rem; letter-spacing: .2em; text-indent: .2em; }
+.boot__hint { font-size: 1rem; letter-spacing: .14em; color: rgba(255,255,255,.7); }
+.l-day { font-size: clamp(1.8rem, 6.2vw, 4rem); letter-spacing: .08em; text-indent: .08em; white-space: nowrap; }
+.l-date { font-size: 1.4rem; letter-spacing: .24em; }
+.l-time { font-size: 1.25rem; letter-spacing: .2em; }
+.lock-hint { font-size: 1rem; letter-spacing: .2em; }
