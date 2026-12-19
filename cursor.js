@@ -90,27 +90,33 @@
 
     function colorOf(c) { return c || ''; }
 
+    var last = {};
     window.applyCursor = function () {
         var c = cfg();
         var on = !coarse && c.cursorOn !== false && !document.fullscreenElement;
+        var st = c.cursorStyle || 'dotring', size = c.cursorSize || 30, col = colorOf(c.cursorColor);
+        var tm = trailMode(), tcol = c.cursorTrailColor || '';
         if (on) make();
-        root.classList.toggle('cc-on', on);
-        var st = c.cursorStyle || 'dotring';
-        Object.keys(SHAPES).concat(['dotring', 'dot', 'ring', 'glow']).forEach(function (s) { root.classList.remove('cc-style-' + s); });
-        root.classList.add('cc-style-' + st);
-        root.classList.toggle('cc-shape', !!SHAPES[st]);
-        curShape = '';
-        var col = colorOf(c.cursorColor);
-        root.classList.toggle('cc-has-color', !!col);
-        if (col) root.style.setProperty('--cc-color', col); else root.style.removeProperty('--cc-color');
-        root.style.setProperty('--cc-size', (c.cursorSize || 30) + 'px');
-        if (on && SHAPES[st]) setShape(st, false);
-        root.dataset.ccTrail = trailMode();
-        root.classList.toggle('cc-trail-color', !!c.cursorTrailColor);
-        if (on && trailMode() !== 'off' && trailMode() !== 'clones') ensureCanvas();
+        // only touch the DOM for what actually changed (sliders fire this dozens of times a second)
+        if (last.on !== on) { root.classList.toggle('cc-on', on); attached.forEach(syncDoc); if (on) scanFrames(); }
+        if (last.st !== st) {
+            Object.keys(SHAPES).concat(['dotring', 'dot', 'ring', 'glow']).forEach(function (s) { root.classList.remove('cc-style-' + s); });
+            root.classList.add('cc-style-' + st);
+            root.classList.toggle('cc-shape', !!SHAPES[st]);
+            curShape = '';
+        }
+        if (last.col !== col) {
+            root.classList.toggle('cc-has-color', !!col);
+            if (col) root.style.setProperty('--cc-color', col); else root.style.removeProperty('--cc-color');
+        }
+        if (last.size !== size) { root.style.setProperty('--cc-size', size + 'px'); curShape = ''; }
+        if (on && SHAPES[st] && !curShape) setShape(st, false);
+        if (last.tm !== tm) { root.dataset.ccTrail = tm; }
+        if (last.tcol !== tcol) root.classList.toggle('cc-trail-color', !!tcol);
+        if (on && tm !== 'off' && tm !== 'clones') ensureCanvas();
         if (on && !running) { running = true; raf = requestAnimationFrame(loop); }
         if (!on) { running = false; cancelAnimationFrame(raf); }
-        attached.forEach(syncDoc); scanFrames();
+        last = { on: on, st: st, col: col, size: size, tm: tm, tcol: tcol };
     };
 
 
