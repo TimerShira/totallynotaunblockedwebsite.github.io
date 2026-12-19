@@ -13,6 +13,8 @@
         calendar: { label: 'Calendar', icon: 'fa-calendar-alt',   w: 270, h: 270 },
         text:     { label: 'Text',     icon: 'fa-font',           w: 240, h: 130 },
         image:    { label: 'Image',    icon: 'fa-image',          w: 260, h: 190 },
+        timer:    { label: 'Timer',    icon: 'fa-stopwatch',      w: 240, h: 270 },
+        weather:  { label: 'Weather',  icon: 'fa-cloud-sun',      w: 270, h: 130 },
         // quick-access cards (these used to be the fixed right sidebar)
         lastgame:  { label: 'Jump Back In', icon: 'fa-gamepad',      w: 300, h: 84, card: true, action: function () { if (window.launchLastPlayed) window.launchLastPlayed(); } },
         quickplay: { label: 'Quick Play',   icon: 'fa-music',        w: 300, h: 84, card: true, action: function () { if (window.resumeSpotify) window.resumeSpotify(); } },
@@ -254,8 +256,212 @@
         if (w.type === 'clock') fillClock(w, body);
         else if (w.type === 'calendar') fillCalendar(w, body);
         else if (w.type === 'text') fillText(w, body);
+        else if (w.type === 'timer') fillTimer(w, body);
+        else if (w.type === 'weather') fillWeather(w, body);
         else if (TYPES[w.type].card) fillCard(w, body);
         else fillImage(w, body);
+    }
+
+
+    /* ---------- timer / stopwatch / pomodoro ---------- */
+    var MODES = { timer: 'Timer', stopwatch: 'Stopwatch', pomodoro: 'Pomodoro' };
+    var RING_C = 2 * Math.PI * 44;
+    var audioCtx = null;
+    function beep() {
+        try {
+            var AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
+            if (!audioCtx) audioCtx = new AC();
+            if (audioCtx.state === 'suspended') audioCtx.resume();
+            [0, 0.22, 0.44].forEach(function (d, i) {
+                var osc = audioCtx.createOscillator(), g = audioCtx.createGain(), t = audioCtx.currentTime + d;
+                osc.type = 'sine'; osc.frequency.value = i === 2 ? 1046 : 784;
+                g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.25, t + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.18);
+                osc.connect(g); g.connect(audioCtx.destination); osc.start(t); osc.stop(t + 0.2);
+            });
+        } catch (e) {}
+    }
+    function runOf(w) { if (!w.o.run) w.o.run = { s: 'idle', phase: 'work', left: 0, base: 0, start: 0, end: 0, round: 1 }; return w.o.run; }
+    function totalMs(w) {
+        var o = w.o, r = runOf(w);
+        if (o.mode === 'pomodoro') return Math.max(1, (r.phase === 'break' ? o.breakMin : o.workMin) || 1) * 60000;
+        return Math.max(1, o.minutes || 1) * 60000;
+    }
+    function readTimer(w, now) {
+        var o = w.o, r = runOf(w);
+        if (o.mode === 'stopwatch') {
+            var el = r.s === 'running' ? r.base + (now - r.start) : r.base;
+            return { ms: el, frac: (el % 60000) / 60000, running: r.s === 'running', left: el };
+        }
+        var tot = totalMs(w), left = r.s === 'running' ? r.end - now : (r.s === 'paused' ? r.left : tot);
+        left = Math.max(0, left);
+        return { ms: left, frac: 1 - left / tot, running: r.s === 'running', left: left };
+    }
+    function fmtTime(ms, countdown) {
+        var s = countdown ? Math.ceil(ms / 1000) : Math.floor(ms / 1000);
+        var hh = Math.floor(s / 3600), mm = Math.floor((s % 3600) / 60), ss = s % 60;
+        return hh > 0 ? hh + ':' + pad(mm) + ':' + pad(ss) : pad(mm) + ':' + pad(ss);
+    }
+    function notify(title, msg) { try { if (window.showNotification) window.showNotification(title, msg); } catch (e) {} }
+
+    function timerAction(w, act) {
+        var o = w.o, r = runOf(w), now = Date.now();
+        if (act === 'toggle') {
+            if (o.mode === 'stopwatch') {
+                if (r.s === 'running') { r.base += now - r.start; r.s = 'paused'; } else { r.start = now; r.s = 'running'; }
+            } else if (r.s === 'running') { r.left = Math.max(0, r.end - now); r.s = 'paused'; }
+            else { r.end = now + (r.s === 'paused' ? r.left : totalMs(w)); r.s = 'running'; }
+            if (o.sound !== false) { try { var AC = window.AudioContext || window.webkitAudioContext; if (AC && !audioCtx) audioCtx = new AC(); if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume(); } catch (e) {} }
+        } else if (act === 'reset') {
+            w.o.run = null; runOf(w);
+        }
+        save(); updateTimer(w);
+    }
+    function setMode(w, m) {
+        if (!MODES[m] || w.o.mode === m) return;
+        w.o.mode = m; w.o.run = null; runOf(w);
+        save(); fillContent(w);
+    }
+    function fillTimer(w, body) {
+        var box = body.querySelector('.wg-timer');
+        if (!box) {
+            body.textContent = '';
+            box = h('div', 'wg-timer');
+            var tabs = h('div', 'wg-t-tabs');
+            Object.keys(MODES).forEach(function (m) {
+                var b = h('button', 'wg-t-tab', MODES[m]); b.type = 'button'; b.dataset.m = m;
+                b.onclick = function () { setMode(w, m); };
+                tabs.appendChild(b);
+            });
+            var ring = h('div', 'wg-t-ring');
+            ring.innerHTML = '<svg viewBox="0 0 100 100" aria-hidden="true"><circle class="wg-t-bg" cx="50" cy="50" r="44"/><circle class="wg-t-fg" cx="50" cy="50" r="44" transform="rotate(-90 50 50)"/></svg>';
+            var mid = h('div', 'wg-t-mid');
+            mid.appendChild(h('div', 'wg-t-time', '00:00'));
+            mid.appendChild(h('div', 'wg-t-sub'));
+            ring.appendChild(mid);
+            var btns = h('div', 'wg-t-btns');
+            var go = h('button', 'wg-t-btn wg-t-go', '\u25B6'); go.type = 'button'; go.setAttribute('aria-label', 'Start or pause');
+            go.onclick = function () { timerAction(w, 'toggle'); };
+            var rs = h('button', 'wg-t-btn', '\u21BA'); rs.type = 'button'; rs.setAttribute('aria-label', 'Reset');
+            rs.onclick = function () { timerAction(w, 'reset'); };
+            btns.appendChild(go); btns.appendChild(rs);
+            box.appendChild(tabs); box.appendChild(ring); box.appendChild(btns);
+            body.appendChild(box);
+        }
+        updateTimer(w);
+    }
+    function updateTimer(w) {
+        var el = els[w.id]; if (!el) return;
+        var box = el.querySelector('.wg-timer'); if (!box) return;
+        var o = w.o, r = runOf(w), now = Date.now(), t = readTimer(w, now);
+        // finished?
+        if (o.mode !== 'stopwatch' && r.s === 'running' && t.left <= 0) {
+            var sound = o.sound !== false;
+            if (o.mode === 'pomodoro') {
+                var wasWork = r.phase === 'work';
+                r.phase = wasWork ? 'break' : 'work'; if (!wasWork) r.round = (r.round || 1) + 1;
+                r.end = now + totalMs(w); r.s = 'running';
+                notify(wasWork ? 'Break time' : 'Back to focus', wasWork ? 'Nice work. Take ' + o.breakMin + ' minutes.' : 'Round ' + r.round + ' starts now.');
+            } else {
+                w.o.run = null; runOf(w);
+                notify('Timer done', (o.minutes || 1) + ' minute timer finished.');
+            }
+            if (sound) beep();
+            box.classList.add('wg-t-flash'); setTimeout(function () { box.classList.remove('wg-t-flash'); }, 1500);
+            save(); r = runOf(w); t = readTimer(w, now);
+        }
+        var cd = o.mode !== 'stopwatch';
+        var txt = fmtTime(t.ms, cd);
+        var tm = box.querySelector('.wg-t-time');
+        if (tm.textContent !== txt) { tm.textContent = txt; box.style.setProperty('--ch', String(txt.length)); }
+        var sub = box.querySelector('.wg-t-sub'), st = '';
+        if (o.mode === 'pomodoro') st = (r.phase === 'break' ? 'Break' : 'Focus') + ' \u00B7 round ' + (r.round || 1);
+        else if (o.mode === 'stopwatch') st = r.s === 'running' ? 'Running' : (t.ms > 0 ? 'Paused' : 'Ready');
+        else st = r.s === 'running' ? 'Running' : (r.s === 'paused' ? 'Paused' : (o.minutes || 1) + ' min');
+        if (sub.textContent !== st) sub.textContent = st;
+        var fg = box.querySelector('.wg-t-fg');
+        fg.style.strokeDasharray = RING_C.toFixed(2);
+        fg.style.strokeDashoffset = (RING_C * (1 - clamp(t.frac, 0, 1))).toFixed(2);
+        box.classList.toggle('wg-t-break', o.mode === 'pomodoro' && r.phase === 'break');
+        var go = box.querySelector('.wg-t-go'), glyph = t.running ? '\u275A\u275A' : '\u25B6';
+        if (go.textContent !== glyph) go.textContent = glyph;
+        box.querySelectorAll('.wg-t-tab').forEach(function (b) { b.classList.toggle('on', b.dataset.m === o.mode); });
+    }
+    function tickTimers() {
+        for (var i = 0; i < widgets.length; i++) if (widgets[i].type === 'timer') updateTimer(widgets[i]);
+    }
+
+    /* ---------- weather (Open-Meteo, no key needed) ---------- */
+    var WX = {
+        0: ['Clear', 'fa-sun', 'fa-moon'], 1: ['Mostly clear', 'fa-cloud-sun', 'fa-cloud-moon'], 2: ['Partly cloudy', 'fa-cloud-sun', 'fa-cloud-moon'],
+        3: ['Overcast', 'fa-cloud'], 45: ['Fog', 'fa-smog'], 48: ['Fog', 'fa-smog'],
+        51: ['Drizzle', 'fa-cloud-rain'], 53: ['Drizzle', 'fa-cloud-rain'], 55: ['Drizzle', 'fa-cloud-rain'], 56: ['Freezing drizzle', 'fa-cloud-rain'], 57: ['Freezing drizzle', 'fa-cloud-rain'],
+        61: ['Light rain', 'fa-cloud-rain'], 63: ['Rain', 'fa-cloud-showers-heavy'], 65: ['Heavy rain', 'fa-cloud-showers-heavy'], 66: ['Freezing rain', 'fa-cloud-rain'], 67: ['Freezing rain', 'fa-cloud-showers-heavy'],
+        71: ['Light snow', 'fa-snowflake'], 73: ['Snow', 'fa-snowflake'], 75: ['Heavy snow', 'fa-snowflake'], 77: ['Snow grains', 'fa-snowflake'],
+        80: ['Showers', 'fa-cloud-rain'], 81: ['Showers', 'fa-cloud-showers-heavy'], 82: ['Heavy showers', 'fa-cloud-showers-heavy'],
+        85: ['Snow showers', 'fa-snowflake'], 86: ['Snow showers', 'fa-snowflake'],
+        95: ['Thunderstorm', 'fa-bolt'], 96: ['Thunderstorm', 'fa-bolt'], 99: ['Thunderstorm', 'fa-bolt']
+    };
+    var wxBusy = {};
+    function wxUnit(o) { return o.unit || ((navigator.language || '').toLowerCase() === 'en-us' ? 'f' : 'c'); }
+    function wxLoad(w, force) {
+        var o = w.o;
+        if (o.lat == null || o.lon == null || wxBusy[w.id]) return;
+        var c = o.cache, unit = wxUnit(o);
+        if (!force && c && c.unit === unit && Date.now() - c.t < 15 * 60000) return;
+        if (!force && w._retryAt && Date.now() < w._retryAt) return;
+        wxBusy[w.id] = 1;
+        var url = 'https://api.open-meteo.com/v1/forecast?latitude=' + encodeURIComponent(o.lat) + '&longitude=' + encodeURIComponent(o.lon) +
+            '&current=temperature_2m,apparent_temperature,weather_code,is_day&daily=temperature_2m_max,temperature_2m_min&forecast_days=1&timezone=auto&temperature_unit=' + (unit === 'f' ? 'fahrenheit' : 'celsius');
+        fetch(url).then(function (r) { if (!r.ok) throw new Error('http'); return r.json(); }).then(function (j) {
+            var cu = j.current, dd = j.daily;
+            o.cache = { t: Date.now(), unit: unit, temp: cu.temperature_2m, feels: cu.apparent_temperature, code: cu.weather_code, day: cu.is_day, hi: dd.temperature_2m_max[0], lo: dd.temperature_2m_min[0] };
+            w._err = false; w._retryAt = 0;
+        }).catch(function () { w._err = true; w._retryAt = Date.now() + 60000; }).then(function () {
+            delete wxBusy[w.id]; if (els[w.id]) fillContent(w); save();
+        });
+    }
+    function fillWeather(w, body) {
+        var o = w.o, box = body.querySelector('.wg-wx');
+        if (!box) {
+            body.textContent = '';
+            box = h('div', 'wg-wx');
+            var main = h('div', 'wg-wx-main');
+            main.appendChild(h('i', 'fas wg-wx-icon'));
+            main.appendChild(h('div', 'wg-wx-temp'));
+            var info = h('div', 'wg-wx-info');
+            info.appendChild(h('div', 'wg-wx-desc'));
+            info.appendChild(h('div', 'wg-wx-city'));
+            info.appendChild(h('div', 'wg-wx-range'));
+            box.appendChild(main); box.appendChild(info);
+            body.appendChild(box);
+        }
+        var icon = box.querySelector('.wg-wx-icon'), temp = box.querySelector('.wg-wx-temp'), desc = box.querySelector('.wg-wx-desc'),
+            city = box.querySelector('.wg-wx-city'), range = box.querySelector('.wg-wx-range');
+        var c = o.cache, unit = wxUnit(o), deg = '\u00B0';
+        if (o.lat == null) {
+            icon.className = 'fas wg-wx-icon fa-location-dot'; temp.textContent = '--'; desc.textContent = 'No location yet'; city.textContent = 'Double-click to set a city'; range.textContent = '';
+            return;
+        }
+        city.textContent = o.city || 'My location';
+        if (c) {
+            var info = WX[c.code] || ['Weather', 'fa-cloud'];
+            icon.className = 'fas wg-wx-icon ' + ((c.day === 0 && info[2]) ? info[2] : info[1]);
+            temp.textContent = Math.round(c.temp) + deg;
+            desc.textContent = info[0];
+            range.textContent = 'H ' + Math.round(c.hi) + deg + '  L ' + Math.round(c.lo) + deg + '  \u00B7  Feels ' + Math.round(c.feels) + deg;
+            if (w._err) range.textContent += '  (offline)';
+        } else {
+            icon.className = 'fas wg-wx-icon ' + (w._err ? 'fa-triangle-exclamation' : 'fa-cloud');
+            temp.textContent = '--'; desc.textContent = w._err ? 'Weather unavailable' : 'Loading\u2026'; range.textContent = '';
+        }
+        wxLoad(w, false);
+    }
+    function geocode(q) {
+        return fetch('https://geocoding-api.open-meteo.com/v1/search?count=1&language=en&format=json&name=' + encodeURIComponent(q)).then(function (r) { return r.json(); }).then(function (j) {
+            if (!j.results || !j.results.length) throw new Error('none');
+            var g = j.results[0];
+            return { lat: g.latitude, lon: g.longitude, name: g.name + (g.admin1 && g.admin1 !== g.name ? ', ' + g.admin1 : (g.country ? ', ' + g.country : '')) };
+        });
     }
 
     /* ---------- widget element ---------- */
@@ -373,6 +579,8 @@
         if (type === 'clock') { o.h24 = false; o.seconds = false; o.date = true; o.label = ''; }
         if (type === 'calendar') { o.monday = false; }
         if (type === 'text') { o.text = 'Hello \u{1F44B}'; o.size = 24; o.align = 'left'; o.bold = true; o.autofit = true; }
+        if (type === 'timer') { o.mode = 'timer'; o.minutes = 10; o.workMin = 25; o.breakMin = 5; o.sound = true; o.run = null; }
+        if (type === 'weather') { o.city = ''; o.lat = null; o.lon = null; o.unit = ''; o.cache = null; }
         if (type === 'image') { o.fit = 'cover'; o.url = ''; o.hasImage = false; o.bg = 'none'; o.radius = 18; }
         return o;
     }
@@ -401,7 +609,7 @@
         var w = find(id);
         if (!w) return;
         var c = JSON.parse(JSON.stringify(w));
-        c.id = uid(); delete c._view;
+        c.id = uid(); delete c._view; if (c.type === 'timer') c.o.run = null;
         c.x = clamp(w.x + 24, 0, Math.max(0, window.innerWidth - w.w));
         c.y = clamp(w.y + 24, 0, Math.max(0, window.innerHeight - 40));
         widgets.push(c);
@@ -452,7 +660,7 @@
                 e.stopPropagation();
                 closePopups();
                 var w = addWidget(type, lastCtx.x, lastCtx.y);
-                if (w && (type === 'image' || type === 'text')) openEditor(w.id);
+                if (w && (type === 'image' || type === 'text' || type === 'weather')) openEditor(w.id);
             };
             grid.appendChild(b);
         });
@@ -540,6 +748,40 @@
             body.appendChild(row('Align', select({ left: 'Left', center: 'Center', right: 'Right' }, o.align || 'left', function (v) { o.align = v; changed(w); })));
             body.appendChild(row('Bold', checkbox(o.bold, function (v) { o.bold = v; changed(w); })));
             setTimeout(function () { ta.focus(); ta.select(); }, 30);
+        } else if (w.type === 'timer') {
+            body.appendChild(row('Mode', select(MODES, o.mode || 'timer', function (v) { setMode(w, v); openEditor(w.id); })));
+            if (o.mode === 'timer') body.appendChild(row('Minutes', numberInput(o.minutes || 10, function (v) { o.minutes = clamp(v || 10, 1, 600); w.o.run = null; changed(w); })));
+            if (o.mode === 'pomodoro') {
+                body.appendChild(row('Focus (min)', numberInput(o.workMin || 25, function (v) { o.workMin = clamp(v || 25, 1, 180); w.o.run = null; changed(w); })));
+                body.appendChild(row('Break (min)', numberInput(o.breakMin || 5, function (v) { o.breakMin = clamp(v || 5, 1, 60); w.o.run = null; changed(w); })));
+            }
+            body.appendChild(row('Sound when done', checkbox(o.sound !== false, function (v) { o.sound = v; save(); })));
+        } else if (w.type === 'weather') {
+            var city = h('input'); city.type = 'text'; city.maxLength = 60; city.placeholder = 'City, e.g. Tokyo'; city.value = o.city || '';
+            var status = h('div', 'wg-ed-note', o.lat == null ? 'Type a city and press Enter.' : 'Showing ' + (o.city || 'your location') + '.');
+            function setLoc(l) {
+                o.lat = l.lat; o.lon = l.lon; o.city = l.name; o.cache = null; w._err = false; w._retryAt = 0;
+                city.value = l.name; status.textContent = 'Showing ' + l.name + '.'; changed(w); wxLoad(w, true);
+            }
+            function search() {
+                var q = city.value.trim(); if (!q) return;
+                status.textContent = 'Searching\u2026';
+                geocode(q).then(setLoc).catch(function () { status.textContent = 'Could not find that place (or you are offline).'; });
+            }
+            city.onkeydown = function (e) { if (e.key === 'Enter') { e.preventDefault(); search(); } };
+            body.appendChild(row('City', city));
+            var sb = h('button', 'wg-ed-btn', 'Search'); sb.type = 'button'; sb.onclick = search;
+            var gb = h('button', 'wg-ed-btn wg-ed-ghost', 'Use my location'); gb.type = 'button';
+            gb.onclick = function () {
+                if (!navigator.geolocation) { status.textContent = 'Location is not available in this browser.'; return; }
+                status.textContent = 'Asking your browser\u2026';
+                navigator.geolocation.getCurrentPosition(function (p) { setLoc({ lat: +p.coords.latitude.toFixed(3), lon: +p.coords.longitude.toFixed(3), name: 'My location' }); },
+                    function () { status.textContent = 'Location was blocked. Type a city instead.'; }, { timeout: 10000 });
+            };
+            var br = h('div', 'wg-row wg-row-wide'); br.appendChild(sb); br.appendChild(gb); body.appendChild(br);
+            body.appendChild(status);
+            body.appendChild(row('Units', select({ '': 'Automatic', f: 'Fahrenheit', c: 'Celsius' }, o.unit || '', function (v) { o.unit = v; o.cache = null; changed(w); wxLoad(w, true); })));
+            setTimeout(function () { if (o.lat == null) city.focus(); }, 30);
         } else if (w.type === 'image') {
             var file = h('input'); file.type = 'file'; file.accept = 'image/*'; file.hidden = true;
             var pick = h('button', 'wg-ed-btn', o.hasImage || o.url ? 'Change image\u2026' : 'Choose image\u2026'); pick.type = 'button';
@@ -621,6 +863,7 @@
         widgets.forEach(function (w) {
             if (w.type === 'clock') fillContent(w);
             if (TYPES[w.type].card && tickN % 5 === 0) fillContent(w);
+            if (w.type === 'weather' && tickN % 20 === 0) wxLoad(w, false);
             if (w.type === 'calendar' && w._day !== today) { w._day = today; w._view = null; fillContent(w); }
         });
     }
@@ -656,6 +899,7 @@
             });
         });
         setInterval(tick, 1000);
+        setInterval(tickTimers, 200);
     }
 
     window.Widgets = {

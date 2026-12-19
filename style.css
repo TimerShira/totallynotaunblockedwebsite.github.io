@@ -1587,3 +1587,42 @@ html.dragging-lite .window, html.dragging-lite .win-header, html.dragging-lite #
 #boot-content .boot-logo { margin-bottom: 44px; }
 /* card widgets (Jump Back In, Quick Play, Update Log) stay put on hover */
 .widget[data-action]:hover, .widget.wg-card:hover, .sidebar__card:hover { transform: none !important; }
+
+/* ---- Timer widget ---- */
+.wg-timer { height: 100%; display: flex; flex-direction: column; align-items: center; gap: min(8px, 2.5cqh); padding: min(12px, 4cqmin); box-sizing: border-box; }
+.wg-t-tabs { display: flex; gap: 2px; padding: 3px; border-radius: 999px; background: rgba(128,128,128,.16); flex: none; max-width: 100%; }
+.wg-t-tab { border: 0; background: transparent; color: inherit; opacity: .6; font: 700 11px var(--font-main); letter-spacing: .04em; padding: 5px 9px; border-radius: 999px; cursor: pointer; white-space: nowrap; }
+.wg-t-tab:hover { opacity: .9; }
+.wg-t-tab.on { opacity: 1; background: rgba(128,128,128,.32); }
+.wg-t-ring { position: relative; flex: 1 1 auto; min-height: 0; width: 100%; container-type: size; display: flex; align-items: center; justify-content: center; }
+.wg-t-ring svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.wg-t-bg { fill: none; stroke: currentColor; stroke-opacity: .16; stroke-width: 6; }
+.wg-t-fg { fill: none; stroke: currentColor; stroke-width: 6; stroke-linecap: round; transition: stroke-dashoffset .25s linear; }
+.wg-timer.wg-t-break .wg-t-fg { stroke: #5fd38d; }
+.wg-t-mid { position: relative; text-align: center; line-height: 1.05; }
+.wg-t-time { font-family: var(--font-main); font-weight: 700; font-variant-numeric: tabular-nums; font-size: min(26cqmin, calc(66cqmin / (var(--ch, 5) * 0.58))); letter-spacing: .02em; }
+.wg-t-sub { font-size: clamp(9px, 7cqmin, 14px); opacity: .65; font-weight: 600; margin-top: 2px; white-space: nowrap; }
+.wg-t-btns { display: flex; gap: 10px; flex: none; }
+.wg-t-btn { width: 38px; height: 38px; border-radius: 50%; border: 1px solid rgba(128,128,128,.4); background: rgba(128,128,128,.16); color: inherit; font-size: 14px; cursor: pointer; display: grid; place-items: center; line-height: 1; transition: background .15s, transform .15s; }
+.wg-t-btn:hover { background: rgba(128,128,128,.34); }
+.wg-t-btn:active { transform: scale(.93); }
+.wg-t-go { background: currentColor; }
+.wg-t-go { background: rgba(128,128,128,.34); font-size: 13px; }
+.wg-timer.wg-t-flash .wg-t-fg { animation: wg-t-pulse .5s ease 3; }
+@keyframes wg-t-pulse { 50% { stroke-width: 10; opacity: .5; } }
+@container (max-height: 200px) { .wg-t-tabs { display: none; } }
+@container (max-height: 120px) { .wg-t-btns { display: none; } }
+@container (max-width: 150px) { .wg-t-tab { padding: 4px 6px; font-size: 10px; } }
+
+/* ---- Weather widget ---- */
+.wg-wx { height: 100%; display: flex; align-items: center; gap: min(16px, 5cqw); padding: min(14px, 5cqmin) min(18px, 6cqw); box-sizing: border-box; }
+.wg-wx-main { display: flex; align-items: center; gap: min(12px, 3.5cqw); flex: none; }
+.wg-wx-icon { font-size: min(46cqh, 22cqw); line-height: 1; opacity: .95; }
+.wg-wx-temp { font-family: var(--font-main); font-weight: 700; font-size: min(46cqh, 20cqw); line-height: 1; }
+.wg-wx-info { min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.wg-wx-desc { font-weight: 700; font-size: clamp(11px, min(15cqh, 6.5cqw), 18px); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wg-wx-city { font-size: clamp(10px, min(12cqh, 5cqw), 14px); opacity: .7; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wg-wx-range { font-size: clamp(9px, min(11cqh, 4.3cqw), 13px); opacity: .6; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+@container (max-width: 200px) { .wg-wx { flex-direction: column; justify-content: center; text-align: center; gap: 6px; } .wg-wx-info { align-items: center; max-width: 100%; } .wg-wx-icon { font-size: min(30cqh, 22cqw); } .wg-wx-temp { font-size: min(30cqh, 22cqw); } .wg-wx-range { display: none; } }
+@container (max-height: 90px) { .wg-wx-range, .wg-wx-city { display: none; } }
+.wg-ed-note { font-size: 12px; opacity: .7; padding: 2px 2px 8px; }
