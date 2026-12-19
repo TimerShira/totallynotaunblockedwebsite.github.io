@@ -1020,8 +1020,7 @@ document.addEventListener('mouseover', function(e) {
     let w = activeWindowId && document.getElementById('win-' + activeWindowId);
     if(!w || !w.classList.contains('maximized')) return;
     if(e.target.closest('.win-header')) w.classList.add('header-visible');
-    // keep it while the pointer is still in the top strip: the bar is sliding in under the cursor
-    else if(!e.target.closest('#top-trigger') && e.clientY > 44) w.classList.remove('header-visible');
+    else if(!e.target.closest('#top-trigger')) w.classList.remove('header-visible');
 });
 
 var desktopLayout = JSON.parse(localStorage.getItem('cine_desktop_v2')) || [];
@@ -1108,7 +1107,16 @@ function openFolderView(item) {
         var img = document.createElement('img'); img.src = a.icon; img.style.pointerEvents = 'none';
         var sp = document.createElement('span'); sp.textContent = a.title;
         d.appendChild(img); d.appendChild(sp);
-        d.onclick = function(e) { e.stopPropagation(); closeFolderView(); toggleApp(id); };
+        d.onmousedown = function(e) {
+            if(e.button !== 0) return;
+            DragSystem.folderItem = item;
+            DragSystem.start(e, d, 'folder', id);
+        };
+        d.onclick = function(e) {
+            e.stopPropagation();
+            if(Date.now() - (DragSystem.lastDragEnd || 0) < 300) return;   // that was a drag, not a click
+            closeFolderView(); toggleApp(id);
+        };
         g.appendChild(d);
     });
     document.getElementById('folder-view-count').textContent = count + (count === 1 ? ' app' : ' apps');
@@ -1243,7 +1251,7 @@ var DragSystem = {
     start: function(e, el, type, id) {
         this.startPos = {x: e.clientX, y: e.clientY};
         this.sourceType = type; this.sourceEl = el; this.isDragMove = false;
-        if(type === 'drawer' || type === 'dock') this.appId = id;
+        if(type === 'drawer' || type === 'dock' || type === 'folder') this.appId = id;
         else if(type === 'desktop') { this.idx = id; this.sourceEl.style.opacity = '0.5'; }
     },
     
@@ -1254,13 +1262,21 @@ var DragSystem = {
         
         if(dx > 3 || dy > 3) {
             this.dragging = true; this.isDragMove = true;
-            if(this.sourceType === 'desktop' || this.sourceType === 'drawer' || this.sourceType === 'dock') {
+            if(this.sourceType === 'desktop' || this.sourceType === 'drawer' || this.sourceType === 'dock' || this.sourceType === 'folder') {
                 if(this.sourceType === 'drawer') toggleAppDrawer();
+                if(this.sourceType === 'folder' && !this.folderClosed) {
+                    // lift the app out: remember where the folder window was, then get it out of the way
+                    let fi = document.querySelector('#folder-view .folder-view-inner');
+                    this.panelRect = fi ? fi.getBoundingClientRect() : null;
+                    this.folderClosed = true;
+                    let fv = document.getElementById('folder-view');
+                    if(fv) fv.classList.add('dragging-out');   // fades the window so the desktop shows through
+                }
                 this.proxy.style.display = 'block';
                 this.proxy.style.left = (e.clientX - 25) + 'px';
                 this.proxy.style.top = (e.clientY - 25) + 'px';
                 
-                if(this.sourceType === 'drawer' || this.sourceType === 'dock') {
+                if(this.sourceType === 'drawer' || this.sourceType === 'dock' || this.sourceType === 'folder') {
                     if(APPS[this.appId]) this.pImg.src = APPS[this.appId].icon;
                 } else {
                     let itm = desktopLayout[this.idx];
@@ -1281,6 +1297,11 @@ var DragSystem = {
         if(!this.isDragMove && this.sourceType === 'desktop') { this.reset(); return; }
         if(!this.dragging) { this.reset(); return; }
         
+        if(this.sourceType === 'folder') {
+            this.endFromFolder(e);
+            this.reset();
+            return;
+        }
         if(this.sourceType === 'desktop' || this.sourceType === 'drawer' || this.sourceType === 'dock') {
             let nx = Math.round((e.clientX - 40) / 90) * 90;
             let ny = Math.round((e.clientY - 40) / 100) * 100;
@@ -1323,7 +1344,48 @@ var DragSystem = {
         this.reset();
     },
     
+    // Dropping an app that was dragged out of a folder window.
+    endFromFolder: function(e) {
+        let src = this.folderItem;
+        let id = this.appId;
+        let r = this.panelRect;
+        this.lastDragEnd = Date.now();
+        let fv = document.getElementById('folder-view');
+        if(fv) fv.classList.remove('dragging-out');
+        let putBack = function() { if(src) openFolderView(src); };   // nothing changes, folder stays open
+        if(!src) return;
+
+        // which desktop icon (if any) is under the pointer?
+        let tItem = null;
+        document.querySelectorAll('.desktop-app').forEach(function(a) {
+            let rr = a.getBoundingClientRect();
+            if(e.clientX > rr.left && e.clientX < rr.right && e.clientY > rr.top && e.clientY < rr.bottom) tItem = desktopLayout[a.dataset.idx];
+        });
+        let inPanel = r && e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom;
+        // dropped on the dock, on the folder's own icon, or back on the folder window (with no icon there): put it back
+        if(e.clientY > window.innerHeight - 80 || tItem === src || (inPanel && !tItem)) { putBack(); return; }
+        let at = src.apps.indexOf(id);
+        if(at < 0) { putBack(); return; }
+
+        src.apps.splice(at, 1);
+        if(tItem) {
+            // onto another icon: join it (an app becomes a folder, a folder just gets the app)
+            if(tItem.type === 'app') { tItem.type = 'folder'; tItem.apps = [tItem.id, id]; delete tItem.id; }
+            else tItem.apps.push(id);
+        } else {
+            let nx = Math.round((e.clientX - 40) / 90) * 90;
+            let ny = Math.round((e.clientY - 40) / 100) * 100;
+            desktopLayout.push({type: 'app', id: id, x: nx, y: ny});
+        }
+        // tidy the folder it came from: empty folders disappear, a folder with one app turns back into that app
+        if(src.apps.length === 0) desktopLayout.splice(desktopLayout.indexOf(src), 1);
+        else if(src.apps.length === 1) { src.type = 'app'; src.id = src.apps[0]; delete src.apps; delete src.customName; }
+        closeFolderView();
+        saveDesktop();
+    },
+
     reset: function() {
+        this.folderClosed = false;
         this.dragging = false;
         if(this.sourceEl) this.sourceEl.style.opacity = '1';
         this.sourceEl = null;

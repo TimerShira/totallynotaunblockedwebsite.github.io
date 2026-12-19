@@ -665,7 +665,9 @@ iframe { width: 100%; height: 100%; border: none; display: block; }
 #bottom-trigger { position: fixed; bottom: 0; left: 0; width: 100%; height: 30px; z-index: var(--z-triggers); pointer-events: none; }
 /* The hover strips only matter while something is hidden (maximized window's title bar, the dock).
    Otherwise they would sit on top of the first pixels of every window touching a screen edge. */
-body:has(.window.maximized.focused:not(.header-visible)) #top-trigger { pointer-events: auto; }
+body:has(.window.maximized.focused) #top-trigger { pointer-events: auto; }
+/* while the bar is showing, the strip stops short of the window buttons so they stay clickable */
+body:has(.window.maximized.focused.header-visible) #top-trigger { width: calc(100% - 200px); }
 body:has(#dock-container.dock-hidden) #bottom-trigger { pointer-events: auto; }
 
 .os-context-menu {
@@ -1108,7 +1110,7 @@ body { -webkit-font-smoothing: antialiased; letter-spacing: 0.2px; }
 /* ---- Taskbar styles (Settings > Taskbar Style) ---- */
 /* Glass: frosted, no shine */
 #dock-container.tb-glass {
-    background: rgba(24, 24, 31, 0.62);
+    background: rgba(24, 24, 31, 0.9);
     -webkit-backdrop-filter: var(--frost); backdrop-filter: var(--frost);
     border: 1px solid rgba(255,255,255,0.14); border-radius: 22px;
     box-shadow: 0 14px 40px rgba(0,0,0,0.35);
@@ -1144,12 +1146,12 @@ body { -webkit-font-smoothing: antialiased; letter-spacing: 0.2px; }
 
 /* ---- Sidebar cards follow the Taskbar Style setting ---- */
 html.ui-glass .sidebar__card {
-    background: rgba(24, 24, 31, 0.62);
+    background: rgba(24, 24, 31, 0.9);
     -webkit-backdrop-filter: var(--frost); backdrop-filter: var(--frost);
     border: 1px solid rgba(255,255,255,0.14); border-radius: 18px;
     box-shadow: 0 14px 40px rgba(0,0,0,0.35);
 }
-html.ui-glass .sidebar__card:hover { background: rgba(30, 30, 38, 0.74); border-color: rgba(255,255,255,0.28); }
+html.ui-glass .sidebar__card:hover { background: rgba(30, 30, 38, 0.95); border-color: rgba(255,255,255,0.28); }
 html.ui-legacy .sidebar__card {
     background: rgba(15, 15, 15, 0.75);
     -webkit-backdrop-filter: blur(15px); backdrop-filter: blur(15px);
@@ -1163,13 +1165,13 @@ html.ui-legacy .sidebar__title { text-shadow: none; }
 /* ---- Everything glass follows the Taskbar & Card Style setting ----
    shiny = default look above; glass = frosted, no shine; legacy = old solid dark look */
 html.ui-glass .window .win-header,
-html.ui-glass .window.maximized .win-header { background: rgba(24, 24, 31, 0.66); box-shadow: none; }
-html.ui-glass .window:not(.focused) .win-header { background: rgba(24, 24, 31, 0.5); }
+html.ui-glass .window.maximized .win-header { background: rgba(24, 24, 31, 0.92); box-shadow: none; }
+html.ui-glass .window:not(.focused) .win-header { background: rgba(24, 24, 31, 0.82); }
 html.ui-glass .modal__content, html.ui-glass .faq-box, html.ui-glass #wallpaper-menu,
 html.ui-glass .desktop-app.expanded-folder, html.ui-glass .folder-view-inner,
 html.ui-glass #split-picker, html.ui-glass .toast-notification, html.ui-glass #fps-counter,
 html.ui-glass #win-settings .win-body {
-    background: rgba(22, 22, 29, 0.72);
+    background: rgba(22, 22, 29, 0.93);
     -webkit-backdrop-filter: var(--frost); backdrop-filter: var(--frost);
     border-color: rgba(255,255,255,0.14);
     box-shadow: 0 16px 48px rgba(0,0,0,0.4);
@@ -1360,14 +1362,14 @@ html[data-theme="light"] .ctx-item i { color: #666; }
 html[data-theme="light"] #fps-counter { color: #14141a; }
 
 /* glass + legacy styles in light */
-html[data-theme="light"].ui-glass #dock-container.tb-glass, html[data-theme="light"] #dock-container.tb-glass { background: rgba(255,255,255,0.66); border-color: rgba(0,0,0,0.12); }
-html[data-theme="light"].ui-glass .sidebar__card { background: rgba(255,255,255,0.68); border-color: rgba(0,0,0,0.12); box-shadow: 0 12px 34px rgba(20,20,40,0.16); }
-html[data-theme="light"].ui-glass .sidebar__card:hover { background: rgba(255,255,255,0.84); border-color: rgba(0,0,0,0.26); }
-html[data-theme="light"].ui-glass .window .win-header, html[data-theme="light"].ui-glass .window.maximized .win-header { background: rgba(255,255,255,0.72); }
-html[data-theme="light"].ui-glass .window:not(.focused) .win-header { background: rgba(255,255,255,0.55); }
+html[data-theme="light"].ui-glass #dock-container.tb-glass, html[data-theme="light"] #dock-container.tb-glass { background: rgba(255,255,255,0.92); border-color: rgba(0,0,0,0.12); }
+html[data-theme="light"].ui-glass .sidebar__card { background: rgba(255,255,255,0.92); border-color: rgba(0,0,0,0.12); box-shadow: 0 12px 34px rgba(20,20,40,0.16); }
+html[data-theme="light"].ui-glass .sidebar__card:hover { background: rgba(255,255,255,0.97); border-color: rgba(0,0,0,0.26); }
+html[data-theme="light"].ui-glass .window .win-header, html[data-theme="light"].ui-glass .window.maximized .win-header { background: rgba(255,255,255,0.94); }
+html[data-theme="light"].ui-glass .window:not(.focused) .win-header { background: rgba(255,255,255,0.85); }
 html[data-theme="light"].ui-glass .modal__content, html[data-theme="light"].ui-glass .faq-box, html[data-theme="light"].ui-glass #wallpaper-menu,
 html[data-theme="light"].ui-glass .desktop-app.expanded-folder, html[data-theme="light"].ui-glass .folder-view-inner, html[data-theme="light"].ui-glass #split-picker,
-html[data-theme="light"].ui-glass .toast-notification, html[data-theme="light"].ui-glass #fps-counter, html[data-theme="light"].ui-glass #win-settings .win-body { background: rgba(255,255,255,0.78); border-color: rgba(0,0,0,0.12); box-shadow: 0 16px 48px rgba(20,20,40,0.2); }
+html[data-theme="light"].ui-glass .toast-notification, html[data-theme="light"].ui-glass #fps-counter, html[data-theme="light"].ui-glass #win-settings .win-body { background: rgba(255,255,255,0.95); border-color: rgba(0,0,0,0.12); box-shadow: 0 16px 48px rgba(20,20,40,0.2); }
 html[data-theme="light"] #dock-container.tb-legacy { background: rgba(244,244,248,0.92); border-color: #c9c9d2; }
 html[data-theme="light"] #dock-container.tb-legacy .dock-sep { background: #bbb; }
 html[data-theme="light"].ui-legacy .sidebar__card { background: rgba(244,244,248,0.9); border-color: #c9c9d2; box-shadow: 0 8px 24px rgba(20,20,40,0.14); }
@@ -1391,7 +1393,11 @@ html[data-theme="light"] .window.maximized .win-header { background: var(--shine
 .widget[data-action]:hover { transform: translateX(-3px); }
 
 /* widgets follow the Taskbar & Card Style setting */
-html.ui-glass .widget.wg-bg-glass { background: rgba(24, 24, 31, 0.62); -webkit-backdrop-filter: var(--frost); backdrop-filter: var(--frost); border-color: rgba(255,255,255,0.14); box-shadow: 0 14px 40px rgba(0,0,0,0.35); }
+html.ui-glass .widget.wg-bg-glass { background: rgba(24, 24, 31, 0.9); -webkit-backdrop-filter: var(--frost); backdrop-filter: var(--frost); border-color: rgba(255,255,255,0.14); box-shadow: 0 14px 40px rgba(0,0,0,0.35); }
 html.ui-legacy .widget.wg-bg-glass { background: rgba(15, 15, 15, 0.75); -webkit-backdrop-filter: blur(15px); backdrop-filter: blur(15px); border-color: #333; box-shadow: 0 10px 30px rgba(0,0,0,0.5); }
-html[data-theme="light"].ui-glass .widget.wg-bg-glass { background: rgba(255,255,255,0.68); border-color: rgba(0,0,0,0.12); box-shadow: 0 12px 34px rgba(20,20,40,0.16); }
+html[data-theme="light"].ui-glass .widget.wg-bg-glass { background: rgba(255,255,255,0.92); border-color: rgba(0,0,0,0.12); box-shadow: 0 12px 34px rgba(20,20,40,0.16); }
 html[data-theme="light"].ui-legacy .widget.wg-bg-glass { background: rgba(244,244,248,0.9); border-color: #c9c9d2; box-shadow: 0 8px 24px rgba(20,20,40,0.14); }
+
+/* dragging an app out of a folder: the window fades so you can see where you are dropping */
+#folder-view.dragging-out { background: transparent !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; pointer-events: none; }
+#folder-view.dragging-out .folder-view-inner { opacity: 0.32; }
