@@ -161,6 +161,7 @@
             cl.classList.remove('cc-grow', 'cc-down');
             cl.style.transform = 'translate(' + s[1] + 'px,' + s[2] + 'px)';
             cl.style.animationDuration = life + 'ms';
+            cl.style.scale = String(Math.max(0.2, (cfg().cursorTrailSize || 50) / 50));
             if (cfg().cursorTrailColor) { cl.style.setProperty('--cc-color', cfg().cursorTrailColor); cl.style.setProperty('--cc-blend', 'normal'); }
             document.body.appendChild(cl); cloneCount++;
             setTimeout(function () { cl.remove(); cloneCount--; }, life + 30);
@@ -175,12 +176,12 @@
         parts = parts.filter(function (p) { return now - p.t < life; });
         cx2.clearRect(0, 0, cv.width, cv.height);
         cx2.lineCap = 'round'; cx2.lineJoin = 'round';
-        var size = (cfg().cursorSize || 30), i, p, a, q;
+        var ts = (cfg().cursorTrailSize || 50) / 50, B = 20 * (cfg().cursorTrailSize || 50) / 100, i, p, a, q;
         if (mode === 'dots') {
-            for (i = 0; i < pts.length; i++) { p = pts[i]; a = 1 - (now - p.t) / life; cx2.fillStyle = trailColor(a * .7); cx2.beginPath(); cx2.arc(p.x, p.y, 2 + 4 * a, 0, 6.3); cx2.fill(); }
+            for (i = 0; i < pts.length; i++) { p = pts[i]; a = 1 - (now - p.t) / life; cx2.fillStyle = trailColor(a * .7); cx2.beginPath(); cx2.arc(p.x, p.y, Math.max(0.6, B * 0.1 + B * 0.3 * a), 0, 6.3); cx2.fill(); }
         } else if (mode === 'line' || mode === 'comet' || mode === 'rainbow') {
-            var maxW = mode === 'comet' ? size * 0.5 : Math.max(3, size * 0.22);
-            if (mode === 'comet') { cx2.shadowBlur = 18; cx2.shadowColor = trailColor(1); }
+            var maxW = mode === 'comet' ? B * 1.1 : Math.max(1.2, B * 0.45);
+            if (mode === 'comet') { cx2.shadowBlur = Math.max(4, B * 1.2); cx2.shadowColor = trailColor(1); }
             for (i = 1; i < pts.length; i++) {
                 p = pts[i - 1]; q = pts[i];
                 if (q.t - p.t > 120) continue;                 // pointer paused: break the line
@@ -193,7 +194,7 @@
         } else if (mode === 'sparkle') {
             parts.forEach(function (s) {
                 a = 1 - (now - s.t) / life; var age = (now - s.t) / 16;
-                var x = s.x + s.vx * age, y = s.y + s.vy * age + age * age * 0.01, r = s.r * (0.4 + a);
+                var x = s.x + s.vx * age, y = s.y + s.vy * age + age * age * 0.01, r = s.r * ts * (0.4 + a);
                 cx2.fillStyle = trailColor(a, (cfg().cursorTrailColor || cfg().cursorColor) ? undefined : s.h);
                 cx2.beginPath();
                 cx2.moveTo(x, y - r * 1.6); cx2.quadraticCurveTo(x, y, x + r * 1.6, y); cx2.quadraticCurveTo(x, y, x, y + r * 1.6);
@@ -204,7 +205,7 @@
                 a = 1 - (now - s.t) / life; var age = (now - s.t) / 16;
                 var x = s.x + s.vx * age + Math.sin(age * 0.15 + s.h) * 6, y = s.y + s.vy * age;
                 cx2.strokeStyle = trailColor(a * .85); cx2.lineWidth = 1.6;
-                cx2.beginPath(); cx2.arc(x, y, s.r * (1 + (1 - a) * 0.8), 0, 6.3); cx2.stroke();
+                cx2.beginPath(); cx2.arc(x, y, s.r * ts * (1 + (1 - a) * 0.8), 0, 6.3); cx2.stroke();
                 cx2.fillStyle = trailColor(a * .12); cx2.fill();
             });
         }
