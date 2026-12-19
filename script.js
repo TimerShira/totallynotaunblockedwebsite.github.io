@@ -78,6 +78,7 @@ if(!sysConfig.cursorSize) sysConfig.cursorSize = 30;
 if(sysConfig.cursorSmooth === undefined) sysConfig.cursorSmooth = 45;
 if(!sysConfig.cursorTrailMode) sysConfig.cursorTrailMode = sysConfig.cursorTrail ? 'dots' : 'off';
 if(!sysConfig.cursorTrailLen) sysConfig.cursorTrailLen = 30;
+if(sysConfig.cursorTrailColor === undefined) sysConfig.cursorTrailColor = '';
 if(sysConfig.cursorHover === undefined) sysConfig.cursorHover = true;
 if(sysConfig.cursorClick === undefined) sysConfig.cursorClick = true;
 applyFpsVisibility();
@@ -958,6 +959,10 @@ function openWindow(id) {
                         </select>
                     </div>
                     <div class="setting-card">
+                        <div class="setting-text"><b>Trail Color</b><small>Auto uses the cursor color</small></div>
+                        <span class="cur-color-wrap"><input type="color" id="cur-trailcolor" oninput="window.parent.updateSysSetting('cursorTrailColor',this.value)"><button type="button" class="mini-btn" onclick="window.parent.updateSysSetting('cursorTrailColor',''); document.getElementById('cur-trailcolor').value='#ffffff'">Auto</button></span>
+                    </div>
+                    <div class="setting-card">
                         <div class="setting-text"><b>Trail Length</b><small>How long the trail lingers</small></div>
                         <input type="range" id="cur-traillen" min="3" max="60" step="1" oninput="window.parent.updateSysSetting('cursorTrailLen',+this.value)">
                     </div>
@@ -1011,6 +1016,7 @@ function openWindow(id) {
                         document.getElementById('cur-smooth').value = prefs.cursorSmooth;
                         document.getElementById('cur-trail').value = prefs.cursorTrailMode;
                         document.getElementById('cur-traillen').value = prefs.cursorTrailLen;
+                        document.getElementById('cur-trailcolor').value = prefs.cursorTrailColor || '#ffffff';
                         document.getElementById('cur-hover').checked = prefs.cursorHover;
                         document.getElementById('cur-click').checked = prefs.cursorClick;
                         document.getElementById('chk-idle').checked = prefs.idleLock;

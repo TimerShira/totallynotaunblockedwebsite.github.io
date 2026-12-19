@@ -1457,3 +1457,6 @@ html.cc-has-color #cc-canvas, html[data-cc-trail="rainbow"] #cc-canvas, html[dat
 html:not(.cc-on) #cc-canvas { display: none; }
 .cc-clone { opacity: .6; animation: cc-clonefade .5s ease-out forwards; }
 @keyframes cc-clonefade { from { opacity: .8; } to { opacity: 0; } }
+
+.cc-clone { position: fixed; left: 0; top: 0; pointer-events: none; z-index: 2147483647; transition: none !important; }
+html.cc-trail-color #cc-canvas { mix-blend-mode: normal !important; }

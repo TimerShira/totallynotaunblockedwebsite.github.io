@@ -25,6 +25,7 @@
         ring2:     ['<circle cx="12" cy="12" r="8"/>', L, 0.5, 0.5, 0.9]
     };
     var HANDS = { arrow: 1, arrowdark: 1 };
+    var VCENTER = { arrow: [0.43, 0.49], arrowdark: [0.43, 0.49] };
     var shape, curShape = '', isHand = false, shapeOff = { x: 0, y: 0 };
     function setShape(name, hand) {
         var key = name + (hand ? ':h' : '');
@@ -36,7 +37,8 @@
         var s = parseFloat(getComputedStyle(root).getPropertyValue('--cc-size')) || 30;
         var px = s * d[4];
         shape.style.width = px + 'px'; shape.style.height = px + 'px';
-        shapeOff = { x: (0.5 - hx) * px, y: (0.5 - hy) * px };
+        var vc = hand ? [0.5, 0.55] : (VCENTER[name] || [0.5, 0.5]);
+        shapeOff = { x: (vc[0] - hx) * px, y: (vc[1] - hy) * px };
         shape.style.marginLeft = (-hx * px) + 'px'; shape.style.marginTop = (-hy * px) + 'px';
     }
     function cfg() { return window.sysConfig || {}; }
@@ -98,6 +100,7 @@
         root.style.setProperty('--cc-size', (c.cursorSize || 30) + 'px');
         if (on && SHAPES[st]) setShape(st, false);
         root.dataset.ccTrail = trailMode();
+        root.classList.toggle('cc-trail-color', !!c.cursorTrailColor);
         if (on && trailMode() !== 'off' && trailMode() !== 'clones') ensureCanvas();
         if (on && !running) { running = true; raf = requestAnimationFrame(loop); }
         if (!on) { running = false; cancelAnimationFrame(raf); }
@@ -122,7 +125,7 @@
     function sizeCanvas() { if (!cv) return; cv.width = window.innerWidth; cv.height = window.innerHeight; }
     function trailColor(a, hue) {
         if (hue !== undefined) return 'hsla(' + hue + ',100%,60%,' + a + ')';
-        var col = cfg().cursorColor;
+        var col = cfg().cursorTrailColor || cfg().cursorColor;
         if (!col) return 'rgba(255,255,255,' + a + ')';
         var m = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(col);
         return m ? 'rgba(' + parseInt(m[1], 16) + ',' + parseInt(m[2], 16) + ',' + parseInt(m[3], 16) + ',' + a + ')' : col;
@@ -154,10 +157,11 @@
         var srcs = root.classList.contains('cc-shape') ? [[shape, mx, my]] : [[ring, rx, ry], [dot, mx, my]];
         srcs.forEach(function (s) {
             var el = s[0]; if (!el) return;
-            var cl = el.cloneNode(true); cl.removeAttribute('id'); cl.classList.add('cc-clone');
+            var cl = el.cloneNode(true); cl.classList.add('cc-clone');
             cl.classList.remove('cc-grow', 'cc-down');
             cl.style.transform = 'translate(' + s[1] + 'px,' + s[2] + 'px)';
             cl.style.animationDuration = life + 'ms';
+            if (cfg().cursorTrailColor) { cl.style.setProperty('--cc-color', cfg().cursorTrailColor); cl.style.setProperty('--cc-blend', 'normal'); }
             document.body.appendChild(cl); cloneCount++;
             setTimeout(function () { cl.remove(); cloneCount--; }, life + 30);
         });
@@ -190,7 +194,7 @@
             parts.forEach(function (s) {
                 a = 1 - (now - s.t) / life; var age = (now - s.t) / 16;
                 var x = s.x + s.vx * age, y = s.y + s.vy * age + age * age * 0.01, r = s.r * (0.4 + a);
-                cx2.fillStyle = trailColor(a, cfg().cursorColor ? undefined : s.h);
+                cx2.fillStyle = trailColor(a, (cfg().cursorTrailColor || cfg().cursorColor) ? undefined : s.h);
                 cx2.beginPath();
                 cx2.moveTo(x, y - r * 1.6); cx2.quadraticCurveTo(x, y, x + r * 1.6, y); cx2.quadraticCurveTo(x, y, x, y + r * 1.6);
                 cx2.quadraticCurveTo(x, y, x - r * 1.6, y); cx2.quadraticCurveTo(x, y, x, y - r * 1.6); cx2.fill();
