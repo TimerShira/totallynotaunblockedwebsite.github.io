@@ -22,7 +22,8 @@
         star:      ['<path d="M12 2.5l2.9 6.2 6.6.7-5 4.5 1.5 6.6L12 17l-6 3.5 1.5-6.6-5-4.5 6.6-.7z"/>', F, 0.5, 0.5, 1],
         heart:     ['<path d="M12 21s-8.5-5.2-8.5-11.3C3.5 6.5 5.8 4.5 8.3 4.5c1.7 0 3 .9 3.7 2.2.7-1.3 2-2.2 3.7-2.2 2.5 0 4.8 2 4.8 5.2C20.5 15.8 12 21 12 21z"/>', F, 0.5, 0.5, 1],
         bolt:      ['<path d="M13 2L4.5 13.5H11L10 22l8.5-11.5H12z"/>', F, 0.5, 0.5, 1],
-        ring2:     ['<circle cx="12" cy="12" r="8"/>', L, 0.5, 0.5, 0.9]
+        ring2:     ['<circle cx="12" cy="12" r="8"/>', L, 0.5, 0.5, 0.9],
+        custom:    ['', F, 0.5, 0.5, 1]     // drawn in Settings > Cursor editor
     };
     var HANDS = { arrow: 1, arrowdark: 1 };
     var VCENTER = { arrow: [0.43, 0.49], arrowdark: [0.43, 0.49] };
@@ -33,11 +34,17 @@
         curShape = key;
         var d = SHAPES[name]; if (!d) return;
         var inner = hand ? HAND : d[0], hx = hand ? 0.37 : d[2], hy = hand ? 0.1 : d[3];
+        if (name === 'custom') {
+            var cu = cfg().cursorCustom;
+            if (cu && cu.img) { inner = '<image href="' + cu.img + '" width="24" height="24" style="image-rendering:pixelated"/>'; hx = cu.hx; hy = cu.hy; }
+            else { inner = ARROW; hx = 0.15; hy = 0.1; }
+        }
         shape.innerHTML = '<svg viewBox="0 0 24 24" width="100%" height="100%" style="' + (hand ? d[1] : d[1]) + '">' + inner + '</svg>';
         var s = parseFloat(getComputedStyle(root).getPropertyValue('--cc-size')) || 30;
         var px = s * d[4];
         shape.style.width = px + 'px'; shape.style.height = px + 'px';
         var vc = hand ? [0.5, 0.55] : (VCENTER[name] || [0.5, 0.5]);
+        if (name === 'custom') vc = [0.5, 0.5];
         shapeOff = { x: (vc[0] - hx) * px, y: (vc[1] - hy) * px };
         shape.style.marginLeft = (-hx * px) + 'px'; shape.style.marginTop = (-hy * px) + 'px';
     }
@@ -132,6 +139,8 @@
             root.classList.toggle('cc-has-color', !!col);
             if (col) root.style.setProperty('--cc-color', col); else root.style.removeProperty('--cc-color');
         }
+        var cv0 = (c.cursorCustom && c.cursorCustom.v) || 0;
+        if (last.cv !== cv0) curShape = '';
         if (last.size !== size) { root.style.setProperty('--cc-size', size + 'px'); curShape = ''; }
         if (on && SHAPES[st] && !curShape) setShape(st, false);
         if (last.tm !== tm) { root.dataset.ccTrail = tm; }
@@ -139,7 +148,7 @@
         if (on && tm !== 'off' && tm !== 'clones') ensureCanvas();
         if (on && !running) { running = true; raf = requestAnimationFrame(loop); }
         if (!on) { running = false; cancelAnimationFrame(raf); }
-        last = { on: on, st: st, col: col, size: size, tm: tm, tcol: tcol };
+        last = { cv: cv0, on: on, st: st, col: col, size: size, tm: tm, tcol: tcol };
     };
 
 
@@ -273,7 +282,7 @@
         vx = vy = 0;
     }
     var pmx = NaN, pmy = NaN, prx = NaN, pry = NaN, cvDirty = false;
-    var sx = -100, sy = -100, lastFrame = 0;
+    var sx = -100, sy = -100, lastFrame = 0, vsx = 0, vsy = 0, wasIdle = false;
     function loop() {
         if (!running) return;
         var nowF = performance.now(), dt = Math.min(50, nowF - (lastFrame || nowF - 16.7)); lastFrame = nowF;
@@ -281,9 +290,26 @@
         var s = cfg().cursorSmooth; if (s === undefined) s = 45;
         // dot/shape glide a little behind the real pointer so fast flicks look soft instead of jumpy
         var kd = 1 - Math.pow(1 - Math.max(0.12, 1 - s / 100 * 0.9), dt / 16.7);
-        if (sx < -50) { sx = mx; sy = my; }
-        sx += (mx - sx) * kd; sy += (my - sy) * kd;
+        if (sx < -50) { sx = mx; sy = my; vsx = vsy = 0; }
+        var accel = cfg().cursorAccel; if (accel === undefined) accel = 100;
+        var maxSp = cfg().cursorMaxSpeed || 0;           // px per second, 0 = no limit
+        if (accel >= 100 && !maxSp) {
+            sx += (mx - sx) * kd; sy += (my - sy) * kd; vsx = vsy = 0;
+        } else {
+            // velocity based: the cursor speeds up toward where the pointer is (acceleration) and can't exceed a top speed
+            var ka = 1 - Math.pow(1 - Math.max(0.02, accel / 100), dt / 16.7);
+            vsx += ((mx - sx) * kd / dt - vsx) * ka; vsy += ((my - sy) * kd / dt - vsy) * ka;
+            if (maxSp) {
+                var lim = maxSp / 1000, sp = Math.sqrt(vsx * vsx + vsy * vsy);
+                if (sp > lim) { vsx *= lim / sp; vsy *= lim / sp; }
+            }
+            sx += vsx * dt; sy += vsy * dt;
+            if (Math.abs(sx - mx) < 0.3 && Math.abs(sy - my) < 0.3 && Math.abs(vsx) + Math.abs(vsy) < 0.02) { sx = mx; sy = my; vsx = vsy = 0; }
+        }
         if (Math.abs(sx - mx) < 0.05 && Math.abs(sy - my) < 0.05) { sx = mx; sy = my; }
+        var idle = cfg().cursorIdle || 0;
+        var isIdle = idle > 0 && lastEvt && nowF - lastEvt > idle * 1000;
+        if (isIdle !== wasIdle) { wasIdle = isIdle; root.classList.toggle('cc-idle', isIdle); }
         var kr = 1 - Math.pow(Math.min(0.95, s / 100), dt / 16.7);   // ring: slower
         rx += (sx - rx) * kr; ry += (sy - ry) * kr;
         if (Math.abs(rx - sx) < 0.05 && Math.abs(ry - sy) < 0.05) { rx = sx; ry = sy; }

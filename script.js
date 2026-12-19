@@ -26,6 +26,33 @@ if(savedPins) {
     }
 }
 
+// order of the pinned apps on the taskbar (drag them to rearrange)
+var dockOrder = [];
+try { dockOrder = JSON.parse(localStorage.getItem('c_dock_order') || '[]') || []; } catch(e) { dockOrder = []; }
+function pinnedInOrder() {
+    let ids = Object.keys(APPS).filter(function(k) { return APPS[k].pinned; });
+    return ids.sort(function(a, b) {
+        let ia = dockOrder.indexOf(a), ib = dockOrder.indexOf(b);
+        if(ia < 0) ia = 999 + ids.indexOf(a);
+        if(ib < 0) ib = 999 + ids.indexOf(b);
+        return ia - ib;
+    });
+}
+function moveDockApp(id, x) {
+    let order = pinnedInOrder().filter(function(k) { return k !== id; });
+    let items = Array.prototype.slice.call(document.querySelectorAll('#dock-container .dock-item[data-id]')).filter(function(el) { return el.dataset.id !== id && APPS[el.dataset.id] && APPS[el.dataset.id].pinned; });
+    let at = order.length;
+    for(let i = 0; i < items.length; i++) {
+        let r = items[i].getBoundingClientRect();
+        if(x < r.left + r.width / 2) { at = order.indexOf(items[i].dataset.id); break; }
+    }
+    order.splice(at, 0, id);
+    dockOrder = order;
+    localStorage.setItem('c_dock_order', JSON.stringify(dockOrder));
+    renderUI();
+    if(typeof syncDockDots === 'function') syncDockDots();
+}
+
 function syncPins() {
     let obj = {};
     for(let k in APPS) obj[k] = APPS[k].pinned;
@@ -82,6 +109,17 @@ if(!sysConfig.cursorTrailSize) sysConfig.cursorTrailSize = 50;
 if(sysConfig.cursorTrailColor === undefined) sysConfig.cursorTrailColor = '';
 if(sysConfig.cursorHover === undefined) sysConfig.cursorHover = true;
 if(sysConfig.cursorClick === undefined) sysConfig.cursorClick = true;
+if(sysConfig.cursorAccel === undefined) sysConfig.cursorAccel = 100;
+if(sysConfig.cursorMaxSpeed === undefined) sysConfig.cursorMaxSpeed = 0;
+if(sysConfig.cursorIdle === undefined) sysConfig.cursorIdle = 0;
+// vibes
+if(sysConfig.vibeFx === undefined) sysConfig.vibeFx = 'snow';
+if(sysConfig.vibeFxAmount === undefined) sysConfig.vibeFxAmount = 40;
+if(sysConfig.vibeClick === undefined) sysConfig.vibeClick = 'off';
+if(sysConfig.vibeClickVol === undefined) sysConfig.vibeClickVol = 40;
+if(sysConfig.vibeParallax === undefined) sysConfig.vibeParallax = false;
+if(sysConfig.vibeParallaxAmt === undefined) sysConfig.vibeParallaxAmt = 40;
+if(!sysConfig.fontStyle) sysConfig.fontStyle = 'default';
 applyFpsVisibility();
 if(['shiny','glass','legacy'].indexOf(sysConfig.taskbarStyle) < 0) sysConfig.taskbarStyle = 'shiny';
 function applyDockLen() {
@@ -148,6 +186,7 @@ window.updateSysSetting = function(key, value) {
     if(key === 'theme') applyTheme();
     if(key.indexOf('cursor') === 0 && window.applyCursor) window.applyCursor();
     if(key === 'wpLoop') updateWallpaperLoop();
+    if((key.indexOf('vibe') === 0 || key === 'fontStyle') && window.applyVibes) window.applyVibes();
 };
 
 var cloaks = {
@@ -442,8 +481,10 @@ function renderUI() {
     let dHTML = '<div class="dock-item dock-apps" title="All apps" onclick="toggleAppDrawer()"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="5" r="1.9"/><circle cx="12" cy="5" r="1.9"/><circle cx="19" cy="5" r="1.9"/><circle cx="5" cy="12" r="1.9"/><circle cx="12" cy="12" r="1.9"/><circle cx="19" cy="12" r="1.9"/><circle cx="5" cy="19" r="1.9"/><circle cx="12" cy="19" r="1.9"/><circle cx="19" cy="19" r="1.9"/></svg></div><div class="dock-sep"></div>';
     
     
-    for(let id in APPS) {
-        if(APPS[id].pinned) {
+    let pinIds = pinnedInOrder();
+    for(let pi = 0; pi < pinIds.length; pi++) {
+        let id = pinIds[pi];
+        {
             dHTML += '<div class="dock-item" data-id="'+id+'" onmousedown="DragSystem.start(event,this,\'dock\',\''+id+'\')" onclick="toggleApp(\''+id+'\')" oncontextmenu="openDockCtx(event, \''+id+'\')"><img src="'+APPS[id].icon+'"></div>';
         }
     }
@@ -895,6 +936,18 @@ function openWindow(id) {
                         .cur-color-wrap { display: flex; align-items: center; gap: 8px; }
                         .mini-btn { background: rgba(255,255,255,0.12); color: inherit; border: 1px solid var(--hair); border-radius: 8px; padding: 5px 10px; font: inherit; font-weight: 700; cursor: pointer; }
                         .mini-btn:hover { background: rgba(255,255,255,0.25); }
+                        .mini-btn.on { background: #fff; color: #000; }
+                        .ed-card { display: block !important; }
+                        .ed-body { display: flex; gap: 18px; flex-wrap: wrap; margin-top: 14px; }
+                        #ed-cv { width: 288px; height: 288px; border-radius: 10px; border: 1px solid var(--hair); image-rendering: pixelated; touch-action: none; background: #222; }
+                        .ed-side { display: flex; flex-direction: column; gap: 10px; flex: 1; min-width: 190px; }
+                        .ed-tools { display: flex; flex-wrap: wrap; gap: 6px; }
+                        .ed-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-weight: 700; font-size: 13px; }
+                        .ed-sw { width: 20px; height: 20px; border-radius: 5px; border: 1px solid var(--hair); cursor: pointer; padding: 0; }
+                        .ed-prev { display: inline-flex; align-items: center; justify-content: center; width: 56px; height: 56px; border-radius: 8px; border: 1px solid var(--hair); background: repeating-conic-gradient(#555 0 25%, #333 0 50%) 0 0 / 12px 12px; }
+                        #ed-prev { width: 48px; height: 48px; image-rendering: pixelated; }
+                        .ed-save { background: #fff; color: #000; }
+                        .ed-msg { color: #a8a8b3; font-size: 12px; min-height: 16px; }
                         html[data-theme="light"] input[type="range"] { accent-color: #14141a; }
                         input:focus, select:focus { border-color: rgba(255,255,255,0.5); box-shadow: 0 0 16px rgba(255,255,255,0.12); }
                         html[data-theme="light"] { --hair: rgba(0,0,0,0.14); }
@@ -962,6 +1015,9 @@ function openWindow(id) {
                             <option value="ring">Ring</option>
                             <option value="glow">Glow</option>
                             </optgroup>
+                            <optgroup label="Yours">
+                            <option value="custom">My drawing (editor below)</option>
+                            </optgroup>
                             <optgroup label="Shapes">
                             <option value="crosshair">Crosshair</option>
                             <option value="plus">Plus</option>
@@ -988,6 +1044,51 @@ function openWindow(id) {
                     <div class="setting-card">
                         <div class="setting-text"><b>Cursor Smoothness</b><small>Left: instant. Right: floaty and soft</small></div>
                         <input type="range" id="cur-smooth" min="0" max="90" step="1" oninput="window.parent.updateSysSetting('cursorSmooth',+this.value)">
+                    </div>
+                    <div class="setting-card">
+                        <div class="setting-text"><b>Acceleration</b><small>Left: slow to speed up, drifts. Right: instant</small></div>
+                        <input type="range" id="cur-accel" min="4" max="100" step="1" oninput="window.parent.updateSysSetting('cursorAccel',+this.value)">
+                    </div>
+                    <div class="setting-card">
+                        <div class="setting-text"><b>Top Speed</b><small id="cur-speed-txt">No limit</small></div>
+                        <input type="range" id="cur-maxspeed" min="300" max="6000" step="100" oninput="curSpeed(+this.value)">
+                    </div>
+                    <div class="setting-card">
+                        <div class="setting-text"><b>Hide When Idle</b><small>Fades the cursor out when you stop moving</small></div>
+                        <select id="cur-idle" onchange="window.parent.updateSysSetting('cursorIdle',+this.value)">
+                            <option value="0">Never</option>
+                            <option value="2">After 2 seconds</option>
+                            <option value="5">After 5 seconds</option>
+                            <option value="10">After 10 seconds</option>
+                        </select>
+                    </div>
+                    <div class="setting-card ed-card">
+                        <div class="setting-text"><b>Cursor Editor</b><small>Draw your own cursor pixel by pixel, or import a picture</small></div>
+                        <div class="ed-body">
+                            <canvas id="ed-cv" width="288" height="288"></canvas>
+                            <div class="ed-side">
+                                <div class="ed-tools">
+                                    <button type="button" class="mini-btn on" data-tool="pen">Pen</button>
+                                    <button type="button" class="mini-btn" data-tool="erase">Eraser</button>
+                                    <button type="button" class="mini-btn" data-tool="fill">Fill</button>
+                                    <button type="button" class="mini-btn" data-tool="pick">Pick</button>
+                                    <button type="button" class="mini-btn" data-tool="hot">Click point</button>
+                                </div>
+                                <div class="ed-row"><span>Color</span><input type="color" id="ed-col" value="#ffffff"></div>
+                                <div class="ed-row" id="ed-pal"></div>
+                                <div class="ed-row"><span>Preview</span><span class="ed-prev"><canvas id="ed-prev" width="24" height="24"></canvas></span></div>
+                                <div class="ed-tools">
+                                    <button type="button" class="mini-btn" id="ed-undo">Undo</button>
+                                    <button type="button" class="mini-btn" id="ed-clear">Clear</button>
+                                    <button type="button" class="mini-btn" id="ed-import">Import picture</button>
+                                    <input type="file" id="ed-file" accept="image/*" style="display:none">
+                                </div>
+                                <div class="ed-tools">
+                                    <button type="button" class="mini-btn ed-save" id="ed-save">Save and use</button>
+                                </div>
+                                <small id="ed-msg" class="ed-msg"></small>
+                            </div>
+                        </div>
                     </div>
                     <div class="setting-card">
                         <div class="setting-text"><b>Cursor Trail</b><small>Clones, comet, rainbow, sparkles and more</small></div>
@@ -1021,6 +1122,56 @@ function openWindow(id) {
                     <div class="setting-card">
                         <div class="setting-text"><b>Click Ripple</b><small>A small pulse where you click</small></div>
                         <label class="switch"><input type="checkbox" id="cur-click" onchange="window.parent.updateSysSetting('cursorClick',this.checked)"><span class="slider"></span></label>
+                    </div>
+                    <div class="group">Vibes</div>
+                    <div class="setting-card">
+                        <div class="setting-text"><b>Ambient Effect</b><small>Something drifting over your wallpaper</small></div>
+                        <select id="vb-fx" onchange="window.parent.updateSysSetting('vibeFx',this.value)">
+                            <option value="off">Off</option>
+                            <option value="snow">Snow</option>
+                            <option value="rain">Rain</option>
+                            <option value="fireflies">Fireflies</option>
+                            <option value="dust">Floating dust</option>
+                        </select>
+                    </div>
+                    <div class="setting-card">
+                        <div class="setting-text"><b>Effect Amount</b><small>How much of it there is</small></div>
+                        <input type="range" id="vb-amt" min="5" max="100" step="1" oninput="window.parent.updateSysSetting('vibeFxAmount',+this.value)">
+                    </div>
+                    <div class="setting-card">
+                        <div class="setting-text"><b>Click Sound</b><small>A little sound when you click</small></div>
+                        <select id="vb-click" onchange="window.parent.updateSysSetting('vibeClick',this.value); if(this.value!=='off') setTimeout(function(){window.parent.playClickSound()},0)">
+                            <option value="off">Off</option>
+                            <option value="soft">Soft</option>
+                            <option value="tick">Tick</option>
+                            <option value="pop">Pop</option>
+                            <option value="key">Keyboard</option>
+                            <option value="blip">Blip</option>
+                        </select>
+                    </div>
+                    <div class="setting-card">
+                        <div class="setting-text"><b>Click Volume</b><small>Keep it low in class</small></div>
+                        <input type="range" id="vb-vol" min="0" max="100" step="1" oninput="window.parent.updateSysSetting('vibeClickVol',+this.value)">
+                    </div>
+                    <div class="setting-card">
+                        <div class="setting-text"><b>Wallpaper Parallax</b><small>The wallpaper slowly shifts as you move the mouse</small></div>
+                        <label class="switch"><input type="checkbox" id="vb-par" onchange="window.parent.updateSysSetting('vibeParallax',this.checked)"><span class="slider"></span></label>
+                    </div>
+                    <div class="setting-card">
+                        <div class="setting-text"><b>Parallax Strength</b><small>How far it moves</small></div>
+                        <input type="range" id="vb-paramt" min="5" max="100" step="1" oninput="window.parent.updateSysSetting('vibeParallaxAmt',+this.value)">
+                    </div>
+                    <div class="setting-card">
+                        <div class="setting-text"><b>Font Style</b><small>Changes the text across the OS</small></div>
+                        <select id="vb-font" onchange="window.parent.updateSysSetting('fontStyle',this.value)">
+                            <option value="default">Default (Rajdhani)</option>
+                            <option value="clean">Clean (Inter)</option>
+                            <option value="space">Space Grotesk</option>
+                            <option value="mono">Monospace</option>
+                            <option value="round">Rounded (Nunito)</option>
+                            <option value="robot">Robot (Orbitron)</option>
+                            <option value="serif">Serif</option>
+                        </select>
                     </div>
                     <div class="group">Startup</div>
                     <div class="setting-card">
@@ -1069,6 +1220,91 @@ function openWindow(id) {
                         document.getElementById('cur-trailcolor').value = prefs.cursorTrailColor || '#ffffff';
                         document.getElementById('cur-hover').checked = prefs.cursorHover;
                         document.getElementById('cur-click').checked = prefs.cursorClick;
+                        document.getElementById('cur-accel').value = prefs.cursorAccel;
+                        document.getElementById('cur-maxspeed').value = prefs.cursorMaxSpeed || 6000;
+                        window.curSpeed = function(v) { var m = v >= 6000 ? 0 : v; document.getElementById('cur-speed-txt').textContent = m ? (m + ' pixels per second max') : 'No limit'; window.parent.updateSysSetting('cursorMaxSpeed', m); };
+                        document.getElementById('cur-speed-txt').textContent = prefs.cursorMaxSpeed ? (prefs.cursorMaxSpeed + ' pixels per second max') : 'No limit';
+                        document.getElementById('cur-idle').value = String(prefs.cursorIdle || 0);
+                        document.getElementById('vb-fx').value = prefs.vibeFx;
+                        document.getElementById('vb-amt').value = prefs.vibeFxAmount;
+                        document.getElementById('vb-click').value = prefs.vibeClick;
+                        document.getElementById('vb-vol').value = prefs.vibeClickVol;
+                        document.getElementById('vb-par').checked = prefs.vibeParallax;
+                        document.getElementById('vb-paramt').value = prefs.vibeParallaxAmt;
+                        document.getElementById('vb-font').value = prefs.fontStyle;
+                        try { document.body.style.fontFamily = window.parent.getComputedStyle(window.parent.document.documentElement).getPropertyValue('--font-main'); } catch(e) {}
+                        // ---- cursor editor ----
+                        (function() {
+                            var N = 24, CELL = 12, cv = document.getElementById('ed-cv'), c = cv.getContext('2d');
+                            var grid = [], undo = [], tool = 'pen', hot = { x: 1, y: 1 }, down = false;
+                            var cu = prefs.cursorCustom;
+                            for (var i = 0; i < N * N; i++) grid.push((cu && cu.grid && cu.grid[i]) || '');
+                            if (cu && cu.hx !== undefined) hot = { x: Math.min(N - 1, Math.floor(cu.hx * N)), y: Math.min(N - 1, Math.floor(cu.hy * N)) };
+                            var colEl = document.getElementById('ed-col'), msg = document.getElementById('ed-msg');
+                            var pal = ['#ffffff', '#000000', '#ff4d4d', '#ff9f1a', '#ffd93d', '#4cd964', '#2ec4f1', '#5b6cff', '#c264ff', '#ff6fb5'];
+                            var palEl = document.getElementById('ed-pal');
+                            pal.forEach(function(p) { var b = document.createElement('button'); b.type = 'button'; b.className = 'ed-sw'; b.style.background = p; b.onclick = function() { colEl.value = p; if (tool === 'erase' || tool === 'pick' || tool === 'hot') setTool('pen'); }; palEl.appendChild(b); });
+                            function draw() {
+                                c.clearRect(0, 0, cv.width, cv.height);
+                                for (var y = 0; y < N; y++) for (var x = 0; x < N; x++) {
+                                    c.fillStyle = (x + y) % 2 ? '#3a3a42' : '#2c2c33'; c.fillRect(x * CELL, y * CELL, CELL, CELL);
+                                    var g = grid[y * N + x]; if (g) { c.fillStyle = g; c.fillRect(x * CELL, y * CELL, CELL, CELL); }
+                                }
+                                c.strokeStyle = 'rgba(255,255,255,0.06)'; c.lineWidth = 1; c.beginPath();
+                                for (var k = 1; k < N; k++) { c.moveTo(k * CELL + 0.5, 0); c.lineTo(k * CELL + 0.5, cv.height); c.moveTo(0, k * CELL + 0.5); c.lineTo(cv.width, k * CELL + 0.5); }
+                                c.stroke();
+                                c.strokeStyle = '#ff2d55'; c.lineWidth = 2; c.strokeRect(hot.x * CELL + 1, hot.y * CELL + 1, CELL - 2, CELL - 2);
+                                var pv = document.getElementById('ed-prev').getContext('2d'); pv.clearRect(0, 0, N, N);
+                                for (var yy = 0; yy < N; yy++) for (var xx = 0; xx < N; xx++) { var q = grid[yy * N + xx]; if (q) { pv.fillStyle = q; pv.fillRect(xx, yy, 1, 1); } }
+                            }
+                            function setTool(t) { tool = t; var bs = document.querySelectorAll('[data-tool]'); for (var i = 0; i < bs.length; i++) bs[i].classList.toggle('on', bs[i].getAttribute('data-tool') === t); }
+                            var tb = document.querySelectorAll('[data-tool]'); for (var ti = 0; ti < tb.length; ti++) tb[ti].onclick = function() { setTool(this.getAttribute('data-tool')); };
+                            function cell(e) { var r = cv.getBoundingClientRect(); return { x: Math.max(0, Math.min(N - 1, Math.floor((e.clientX - r.left) / r.width * N))), y: Math.max(0, Math.min(N - 1, Math.floor((e.clientY - r.top) / r.height * N))) }; }
+                            function fill(x, y, to) {
+                                var from = grid[y * N + x]; if (from === to) return;
+                                var st = [[x, y]];
+                                while (st.length) { var p = st.pop(), px = p[0], py = p[1]; if (px < 0 || py < 0 || px >= N || py >= N || grid[py * N + px] !== from) continue; grid[py * N + px] = to; st.push([px + 1, py], [px - 1, py], [px, py + 1], [px, py - 1]); }
+                            }
+                            function snap() { undo.push(grid.slice()); if (undo.length > 30) undo.shift(); }
+                            function act(e, first) {
+                                var p = cell(e), i = p.y * N + p.x;
+                                if (tool === 'hot') { hot = p; draw(); return; }
+                                if (tool === 'pick') { if (grid[i]) colEl.value = grid[i]; setTool('pen'); return; }
+                                if (tool === 'fill') { if (first) { snap(); fill(p.x, p.y, colEl.value); draw(); } return; }
+                                var v = tool === 'erase' ? '' : colEl.value; if (grid[i] !== v) { grid[i] = v; draw(); }
+                            }
+                            cv.addEventListener('mousedown', function(e) { e.preventDefault(); down = true; if (tool === 'pen' || tool === 'erase') snap(); act(e, true); });
+                            window.addEventListener('mousemove', function(e) { if (down && (tool === 'pen' || tool === 'erase' || tool === 'hot')) act(e, false); });
+                            window.addEventListener('mouseup', function() { down = false; });
+                            document.getElementById('ed-undo').onclick = function() { if (undo.length) { grid = undo.pop(); draw(); } };
+                            document.getElementById('ed-clear').onclick = function() { snap(); grid = grid.map(function() { return ''; }); draw(); };
+                            var fileEl = document.getElementById('ed-file');
+                            document.getElementById('ed-import').onclick = function() { fileEl.click(); };
+                            fileEl.onchange = function() {
+                                var f = fileEl.files && fileEl.files[0]; if (!f) return;
+                                var im = new Image(), url = URL.createObjectURL(f);
+                                im.onload = function() {
+                                    var t = document.createElement('canvas'); t.width = N; t.height = N; var tc = t.getContext('2d');
+                                    var sc = Math.min(N / im.width, N / im.height), w = im.width * sc, h = im.height * sc;
+                                    tc.drawImage(im, (N - w) / 2, (N - h) / 2, w, h);
+                                    var d = tc.getImageData(0, 0, N, N).data; snap();
+                                    for (var i = 0; i < N * N; i++) { var a = d[i * 4 + 3]; grid[i] = a > 60 ? '#' + [d[i * 4], d[i * 4 + 1], d[i * 4 + 2]].map(function(n) { return ('0' + n.toString(16)).slice(-2); }).join('') : ''; }
+                                    URL.revokeObjectURL(url); draw(); msg.textContent = 'Imported. Press Save and use.';
+                                };
+                                im.src = url; fileEl.value = '';
+                            };
+                            document.getElementById('ed-save').onclick = function() {
+                                var t = document.createElement('canvas'); t.width = N; t.height = N; var tc = t.getContext('2d');
+                                for (var y = 0; y < N; y++) for (var x = 0; x < N; x++) { var g = grid[y * N + x]; if (g) { tc.fillStyle = g; tc.fillRect(x, y, 1, 1); } }
+                                var any = grid.some(function(g) { return !!g; });
+                                if (!any) { msg.textContent = 'Draw something first.'; return; }
+                                window.parent.updateSysSetting('cursorCustom', { img: t.toDataURL('image/png'), hx: (hot.x + 0.5) / N, hy: (hot.y + 0.5) / N, grid: grid.slice(), v: Date.now() });
+                                window.parent.updateSysSetting('cursorStyle', 'custom');
+                                document.getElementById('cur-style').value = 'custom';
+                                msg.textContent = 'Saved. Your cursor is on. The red square is where it clicks.';
+                            };
+                            draw();
+                        })();
                         document.getElementById('chk-idle').checked = prefs.idleLock;
                         document.getElementById('chk-redir').checked = prefs.redirectConfirm;
                         document.getElementById('cloak-select').value = prefs.cloak;
@@ -1458,6 +1694,16 @@ var DragSystem = {
             let nx = Math.round((e.clientX - 40) / 90) * 90;
             let ny = Math.round((e.clientY - 40) / 100) * 100;
             
+            let dk = document.getElementById('dock-container'), dr = dk && dk.getBoundingClientRect();
+            if(this.sourceType === 'dock' && dr && e.clientY > dr.top - 30 && e.clientY < dr.bottom + 30 && e.clientX > dr.left - 40 && e.clientX < dr.right + 40) {
+                // dropped on the taskbar itself: rearrange
+                moveDockApp(this.appId, e.clientX);
+                let stop = function(ev) { ev.stopPropagation(); ev.preventDefault(); };
+                window.addEventListener('click', stop, true);
+                setTimeout(function() { window.removeEventListener('click', stop, true); }, 80);
+                this.reset();
+                return;
+            }
             if(e.clientY > window.innerHeight - 80) {
                 if(this.sourceType === 'desktop') desktopLayout.splice(this.idx, 1);
             } else {
@@ -1796,7 +2042,7 @@ if(cvsSnow) {
     for(var f=0; f<30; f++) flakes.push({x: Math.random()*sW, y: Math.random()*sH, r: Math.random()*2, s: Math.random()+0.5});
     
     function drawSnow() {
-        if(isDesktopActive) {
+        if(isDesktopActive && !window.Vibes) {
             ctxSnow.clearRect(0, 0, sW, sH);
             ctxSnow.fillStyle = "rgba(255,255,255,0.3)";
             for(let i=0; i<flakes.length; i++) {

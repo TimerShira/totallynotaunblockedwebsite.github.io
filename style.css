@@ -1626,3 +1626,6 @@ html.dragging-lite .window, html.dragging-lite .win-header, html.dragging-lite #
 @container (max-width: 200px) { .wg-wx { flex-direction: column; justify-content: center; text-align: center; gap: 6px; } .wg-wx-info { align-items: center; max-width: 100%; } .wg-wx-icon { font-size: min(30cqh, 22cqw); } .wg-wx-temp { font-size: min(30cqh, 22cqw); } .wg-wx-range { display: none; } }
 @container (max-height: 90px) { .wg-wx-range, .wg-wx-city { display: none; } }
 .wg-ed-note { font-size: 12px; opacity: .7; padding: 2px 2px 8px; }
+
+/* cursor: hide when the pointer has been still for a while */
+html.cc-idle #cc-dot, html.cc-idle #cc-ring, html.cc-idle #cc-shape { opacity: 0 !important; transition: opacity .4s; }
