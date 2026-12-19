@@ -1390,7 +1390,7 @@ html[data-theme="light"] .window.maximized .win-header { background: var(--shine
 .wg-card-info small { font-size: 12.5px; opacity: 0.72; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .wg-card-tail { flex: none; opacity: 0.75; font-size: 14px; }
 .wg-card-tail:not(.fa-play):not(.fa-chevron-right) { display: none; }
-.widget[data-action]:hover { transform: translateX(-3px); }
+.widget[data-action]:hover { transform: none; }
 
 /* widgets follow the Taskbar & Card Style setting */
 html.ui-glass .widget.wg-bg-glass { background: rgba(24, 24, 31, 0.9); -webkit-backdrop-filter: var(--frost); backdrop-filter: var(--frost); border-color: rgba(255,255,255,0.14); box-shadow: 0 14px 40px rgba(0,0,0,0.35); }
@@ -1583,3 +1583,7 @@ html.dragging-lite .window, html.dragging-lite .win-header, html.dragging-lite #
 .l-date { font-size: 1.4rem; letter-spacing: .24em; }
 .l-time { font-size: 1.25rem; letter-spacing: .2em; }
 .lock-hint { font-size: 1rem; letter-spacing: .2em; }
+/* more air between the TRRN+ logo and the Enter button */
+#boot-content .boot-logo { margin-bottom: 44px; }
+/* card widgets (Jump Back In, Quick Play, Update Log) stay put on hover */
+.widget[data-action]:hover, .widget.wg-card:hover, .sidebar__card:hover { transform: none !important; }

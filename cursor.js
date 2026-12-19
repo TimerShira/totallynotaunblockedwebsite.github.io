@@ -178,7 +178,13 @@
         var dx = x - lastPt.x, dy = y - lastPt.y;
         if (!dx && !dy) return;
         if (mode === 'dots' || mode === 'bubbles') { if (dx * dx + dy * dy < 49) return; }
+        var prev = lastPt;
         lastPt = { x: x, y: y };
+        var dist = Math.sqrt(dx * dx + dy * dy);
+        if (prev.x >= 0 && dist > 9 && dist < 900 && (mode === 'line' || mode === 'comet' || mode === 'rainbow' || mode === 'dots')) {
+            var n = Math.min(40, Math.floor(dist / 6)), tp = pts.length ? pts[pts.length - 1].t : now;
+            for (var j = 1; j < n; j++) { var f = j / n; pts.push({ x: prev.x + dx * f, y: prev.y + dy * f, t: tp + (now - tp) * f }); }
+        }
         pts.push({ x: x, y: y, t: now }); cvDirty = true;
         if (mode === 'sparkle' || mode === 'bubbles') {
             for (var i = 0; i < (mode === 'sparkle' ? 2 : 1); i++)
@@ -190,7 +196,7 @@
     function spawnClone() {
         if (cloneCount > 40) return;
         var life = trailLife();
-        var srcs = root.classList.contains('cc-shape') ? [[shape, mx, my]] : [[ring, rx, ry], [dot, mx, my]];
+        var srcs = root.classList.contains('cc-shape') ? [[shape, sx, sy]] : [[ring, rx, ry], [dot, sx, sy]];
         srcs.forEach(function (s) {
             var el = s[0]; if (!el) return;
             var cl = el.cloneNode(true); cl.removeAttribute('popover'); cl.classList.remove('cc-top'); cl.classList.add('cc-clone');
@@ -217,16 +223,24 @@
             for (i = 0; i < pts.length; i++) { p = pts[i]; a = 1 - (now - p.t) / life; cx2.fillStyle = trailColor(a * .7); cx2.beginPath(); cx2.arc(p.x, p.y, Math.max(0.6, B * 0.1 + B * 0.3 * a), 0, 6.3); cx2.fill(); }
         } else if (mode === 'line' || mode === 'comet' || mode === 'rainbow') {
             var maxW = mode === 'comet' ? B * 1.1 : Math.max(1.2, B * 0.45);
-            if (mode === 'comet') { cx2.shadowBlur = Math.max(4, B * 1.2); cx2.shadowColor = trailColor(1); }
-            for (i = 1; i < pts.length; i++) {
-                p = pts[i - 1]; q = pts[i];
-                if (q.t - p.t > 120) continue;                 // pointer paused: break the line
-                a = 1 - (now - q.t) / life;
-                cx2.strokeStyle = trailColor(a * .9, mode === 'rainbow' ? ((q.t * 0.25) % 360) : undefined);
-                cx2.lineWidth = Math.max(0.5, maxW * a);
-                cx2.beginPath(); cx2.moveTo(p.x, p.y); cx2.lineTo(q.x, q.y); cx2.stroke();
+            var passes = mode === 'comet' ? [2.4, 1] : [1];
+            for (var ps = 0; ps < passes.length; ps++) {
+                var wMul = passes[ps], glow = ps === 0 && mode === 'comet';
+                for (i = 1; i < pts.length; i++) {
+                    p = pts[i - 1]; q = pts[i];
+                    if (q.t - p.t > 120) continue;                 // pointer paused: break the line
+                    a = 1 - (now - q.t) / life;
+                    cx2.strokeStyle = trailColor(glow ? a * .22 : a * .9, mode === 'rainbow' ? ((q.t * 0.25) % 360) : undefined);
+                    cx2.lineWidth = Math.max(0.5, maxW * a * wMul);
+                    var m0x = (p.x + q.x) / 2, m0y = (p.y + q.y) / 2, nx = pts[i + 1], m1x, m1y;
+                    cx2.beginPath();
+                    if (i > 1) { var pp = pts[i - 2]; cx2.moveTo((pp.x + p.x) / 2, (pp.y + p.y) / 2); cx2.quadraticCurveTo(p.x, p.y, m0x, m0y); }
+                    else cx2.moveTo(p.x, p.y);
+                    if (nx && nx.t - q.t <= 120) { m1x = (q.x + nx.x) / 2; m1y = (q.y + nx.y) / 2; cx2.quadraticCurveTo(q.x, q.y, m1x, m1y); }
+                    else cx2.lineTo(q.x, q.y);
+                    cx2.stroke();
+                }
             }
-            cx2.shadowBlur = 0;
         } else if (mode === 'sparkle') {
             parts.forEach(function (s) {
                 a = 1 - (now - s.t) / life; var age = (now - s.t) / 16;
@@ -259,28 +273,35 @@
         vx = vy = 0;
     }
     var pmx = NaN, pmy = NaN, prx = NaN, pry = NaN, cvDirty = false;
+    var sx = -100, sy = -100, lastFrame = 0;
     function loop() {
         if (!running) return;
-        if (lastEvt && performance.now() - lastEvt > 45) checkStall();
+        var nowF = performance.now(), dt = Math.min(50, nowF - (lastFrame || nowF - 16.7)); lastFrame = nowF;
+        if (lastEvt && nowF - lastEvt > 45) checkStall();
+        var s = cfg().cursorSmooth; if (s === undefined) s = 45;
+        // dot/shape glide a little behind the real pointer so fast flicks look soft instead of jumpy
+        var kd = 1 - Math.pow(1 - Math.max(0.12, 1 - s / 100 * 0.9), dt / 16.7);
+        if (sx < -50) { sx = mx; sy = my; }
+        sx += (mx - sx) * kd; sy += (my - sy) * kd;
+        if (Math.abs(sx - mx) < 0.05 && Math.abs(sy - my) < 0.05) { sx = mx; sy = my; }
+        var kr = 1 - Math.pow(Math.min(0.95, s / 100), dt / 16.7);   // ring: slower
+        rx += (sx - rx) * kr; ry += (sy - ry) * kr;
+        if (Math.abs(rx - sx) < 0.05 && Math.abs(ry - sy) < 0.05) { rx = sx; ry = sy; }
         if (!root.classList.contains('cc-hidden') && trailMode() !== 'off') {
             // trail follows the visible CENTER of whatever cursor is showing
-            var cx0 = mx, cy0 = my, stl = cfg().cursorStyle || 'dotring';
+            var cx0 = sx, cy0 = sy, stl = cfg().cursorStyle || 'dotring';
             if (SHAPES[stl]) { cx0 += shapeOff.x; cy0 += shapeOff.y; }
             else if (stl === 'ring' || stl === 'glow') { cx0 = rx; cy0 = ry; }
             addTrailPoint(cx0, cy0);
         }
-        if (cv && (pts.length || parts.length || cvDirty)) { drawTrail(performance.now()); cvDirty = !!(pts.length || parts.length); }
-        var s = cfg().cursorSmooth; if (s === undefined) s = 45;
-        var k = 1 - Math.min(0.95, s / 100);       // lerp factor
-        rx += (mx - rx) * k; ry += (my - ry) * k;
-        if (Math.abs(rx - mx) < 0.05 && Math.abs(ry - my) < 0.05) { rx = mx; ry = my; }
-        if (mx !== pmx || my !== pmy) {
-            pmx = mx; pmy = my;
-            var t1 = 'translate(' + mx + 'px,' + my + 'px)';
+        if (cv && (pts.length || parts.length || cvDirty)) { drawTrail(nowF); cvDirty = !!(pts.length || parts.length); }
+        if (sx !== pmx || sy !== pmy) {
+            pmx = sx; pmy = sy;
+            var t1 = 'translate(' + sx.toFixed(2) + 'px,' + sy.toFixed(2) + 'px)';
             if (dot) dot.style.transform = t1;
             if (shape) shape.style.transform = t1;
         }
-        if (rx !== prx || ry !== pry) { prx = rx; pry = ry; if (ring) ring.style.transform = 'translate(' + rx + 'px,' + ry + 'px)'; }
+        if (rx !== prx || ry !== pry) { prx = rx; pry = ry; if (ring) ring.style.transform = 'translate(' + rx.toFixed(2) + 'px,' + ry.toFixed(2) + 'px)'; }
         raf = requestAnimationFrame(loop);
     }
 
