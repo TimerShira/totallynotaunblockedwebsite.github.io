@@ -1479,3 +1479,14 @@ html[data-theme="light"] #dock-container { border-color: rgba(0,0,0,0.10); box-s
 html[data-theme="light"] #dock-container .dock-apps { color: rgba(20,20,26,0.75); }
 html[data-theme="light"] #dock-container .dock-item:hover { background: rgba(0,0,0,0.07); }
 html[data-theme="light"] #dock-container .dock-sep { background: rgba(0,0,0,0.18); }
+
+/* long taskbar: stretches the pill (Settings > Taskbar Length) and spreads the icons evenly */
+html.dock-long #dock-container { min-width: min(var(--dock-len, 0px), calc(100vw - 24px)); justify-content: space-evenly; padding: 0 22px; }
+
+/* cursor layers live in the top layer (popover): neutralise the popover default look */
+.cc-top { border: 0; padding: 0; background: transparent; overflow: visible; color: inherit; inset: auto; max-width: none; max-height: none; }
+#cc-clones { position: fixed; left: 0; top: 0; width: 100vw; height: 100vh; pointer-events: none; }
+#cc-dot.cc-top { background: var(--cc-color, #fff); }
+#cc-ring.cc-top { border: 2px solid var(--cc-color, #fff); }
+html.cc-style-glow #cc-ring.cc-top { border: 0; background: radial-gradient(circle, var(--cc-color, #fff) 0%, transparent 70%); }
+#cc-canvas.cc-top { width: 100vw; height: 100vh; }

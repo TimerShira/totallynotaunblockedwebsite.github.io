@@ -84,6 +84,12 @@ if(sysConfig.cursorHover === undefined) sysConfig.cursorHover = true;
 if(sysConfig.cursorClick === undefined) sysConfig.cursorClick = true;
 applyFpsVisibility();
 if(['shiny','glass','legacy'].indexOf(sysConfig.taskbarStyle) < 0) sysConfig.taskbarStyle = 'shiny';
+function applyDockLen() {
+    var v = sysConfig.dockLen; if(v === undefined) v = 40;
+    var dk = document.getElementById('dock-container');
+    if(dk) dk.style.setProperty('--dock-len', v + 'vw');
+    document.documentElement.classList.toggle('dock-long', v > 0);
+}
 function applyTaskbarStyle() {
     var d = document.getElementById('dock-container');
     if(!d) return;
@@ -95,6 +101,7 @@ function applyTaskbarStyle() {
     h.classList.add('ui-' + sysConfig.taskbarStyle);
 }
 applyTaskbarStyle();
+applyDockLen();
 if(['dark','light','auto'].indexOf(sysConfig.theme) < 0) sysConfig.theme = 'dark';
 // Dark / Light / Match system. data-theme on <html> always holds the resolved value.
 function applyTheme() {
@@ -137,6 +144,7 @@ window.updateSysSetting = function(key, value) {
     if(key === 'optBg') applySystemSettings();
     if(key === 'showFps') applyFpsVisibility();
     if(key === 'taskbarStyle') applyTaskbarStyle();
+    if(key === 'dockLen') applyDockLen();
     if(key === 'theme') applyTheme();
     if(key.indexOf('cursor') === 0 && window.applyCursor) window.applyCursor();
     if(key === 'wpLoop') updateWallpaperLoop();
@@ -894,6 +902,10 @@ function openWindow(id) {
                         </select>
                     </div>
                     <div class="setting-card">
+                        <div class="setting-text"><b>Taskbar Length</b><small>Left: tight around your apps. Right: a long bar</small></div>
+                        <input type="range" id="dock-len" min="0" max="90" step="1" oninput="window.parent.updateSysSetting('dockLen',+this.value)">
+                    </div>
+                    <div class="setting-card">
                         <div class="setting-text"><b>FPS Counter</b><small>Shows the frame rate in the corner</small></div>
                         <label class="switch"><input type="checkbox" id="chk-fps" onchange="window.parent.updateSysSetting('showFps',this.checked)"><span class="slider"></span></label>
                     </div>
@@ -1006,6 +1018,7 @@ function openWindow(id) {
                         var prefs = window.parent.sysConfig;
                         document.getElementById('chk-bg').checked = prefs.optBg;
                         document.getElementById('tb-select').value = prefs.taskbarStyle;
+                        document.getElementById('dock-len').value = prefs.dockLen === undefined ? 40 : prefs.dockLen;
                         document.getElementById('theme-select').value = prefs.theme;
                         try { document.documentElement.setAttribute('data-theme', window.parent.document.documentElement.getAttribute('data-theme')); } catch(e) {}
                         document.getElementById('chk-fps').checked = prefs.showFps;
@@ -1622,7 +1635,6 @@ function setWallpaper(k, noti=false) {
     if(noti && d.locked && !unlockedWallpapers.includes(d.id)) {
         unlockedWallpapers.push(d.id);
         localStorage.setItem('cine_unlocked_wp', JSON.stringify(unlockedWallpapers));
-        alert("Wallpaper: [ " + d.name + " ] Unlocked.");
     }
     
     if(window.wpMode === 'home' || window.wpMode === 'both') {
@@ -1711,18 +1723,30 @@ function openWallpaperMenu() {
     }
 }
 
-var sInp = document.querySelector('.drawer-search-input');  // typing a wallpaper code + Enter still works here
+var sInp = document.querySelector('.drawer-search-input');  // typing a wallpaper code + Enter works here
+function findWallpaperCode(q) {
+    q = (q || '').trim().toLowerCase();
+    if(!q) return null;
+    for(let k in wallpaperRegistry) {
+        let d = wallpaperRegistry[k];
+        if(k.toLowerCase() === q || String(d.id).toLowerCase() === q) return k;
+    }
+    return null;
+}
 if(sInp) {
     sInp.addEventListener('keydown', function(e) {
-        if(e.key === 'Enter') {
-            let q = this.value.trim();
-            if(wallpaperRegistry[q]) {
-                setWallpaper(q, true);
-                this.value = "";
-                if (typeof filterDrawer === 'function') filterDrawer('');
-                this.blur();
-            }
-        }
+        if(e.key !== 'Enter') return;
+        let key = findWallpaperCode(this.value);
+        if(!key) return;
+        let d = wallpaperRegistry[key];
+        let wasLocked = d.locked && !unlockedWallpapers.includes(d.id);
+        this.value = "";
+        filterDrawer('');
+        this.blur();
+        let dr = document.getElementById('app-drawer');
+        if(dr && dr.classList.contains('open')) toggleAppDrawer();
+        setWallpaper(key, true);
+        showNotification(wasLocked ? 'Code accepted' : 'Wallpaper set', d.name + (wasLocked ? ' unlocked.' : ' applied.'));
     });
 }
 

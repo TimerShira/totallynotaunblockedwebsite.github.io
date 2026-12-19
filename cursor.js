@@ -42,12 +42,30 @@
         shape.style.marginLeft = (-hx * px) + 'px'; shape.style.marginTop = (-hy * px) + 'px';
     }
     function cfg() { return window.sysConfig || {}; }
+    // Everything cursor-related lives in the browser's top layer (popover) so modal dialogs
+    // (Wallpaper Protocols, etc.) can't cover it. promote() re-stacks it above anything opened later.
+    var tops = [], canPop = typeof HTMLElement !== 'undefined' && 'showPopover' in HTMLElement.prototype;
+    function addTop(el) {
+        el.classList.add('cc-top');
+        document.body.appendChild(el);
+        if (canPop) { el.setAttribute('popover', 'manual'); try { el.showPopover(); } catch (e) {} }
+        tops.push(el);
+    }
+    function promote() {
+        if (!canPop) return;
+        tops.forEach(function (el) { try { el.hidePopover(); el.showPopover(); } catch (e) {} });
+    }
+    if (window.HTMLDialogElement) {
+        var _sm = HTMLDialogElement.prototype.showModal;
+        HTMLDialogElement.prototype.showModal = function () { var r = _sm.apply(this, arguments); promote(); setTimeout(promote, 30); return r; };
+    }
     function make() {
         if (dot) return;
         dot = document.createElement('div'); dot.id = 'cc-dot';
         ring = document.createElement('div'); ring.id = 'cc-ring';
         shape = document.createElement('div'); shape.id = 'cc-shape';
-        document.body.appendChild(ring); document.body.appendChild(dot); document.body.appendChild(shape);
+        clonesBox = document.createElement('div'); clonesBox.id = 'cc-clones';
+        addTop(clonesBox); addTop(ring); addTop(dot); addTop(shape);
     }
     function isField(el) {
         if (!el || !el.closest) return false;
@@ -121,7 +139,7 @@
 
 
     // ---------------- trails ----------------
-    var cv, cx2, pts = [], parts = [], lastClone = 0, lastPt = { x: -1, y: -1 }, cloneCount = 0;
+    var clonesBox, cv, cx2, pts = [], parts = [], lastClone = 0, lastPt = { x: -1, y: -1 }, cloneCount = 0;
     function trailMode() {
         var c = cfg();
         if (c.cursorTrailMode) return c.cursorTrailMode;
@@ -131,7 +149,8 @@
     function ensureCanvas() {
         if (cv) return;
         cv = document.createElement('canvas'); cv.id = 'cc-canvas';
-        document.body.appendChild(cv); cx2 = cv.getContext('2d'); sizeCanvas();
+        tops.splice(0, 0, cv); cv.classList.add('cc-top'); document.body.appendChild(cv); cx2 = cv.getContext('2d'); sizeCanvas();
+        if (canPop) { cv.setAttribute('popover', 'manual'); } promote();
         window.addEventListener('resize', sizeCanvas);
     }
     function sizeCanvas() { if (!cv) return; cv.width = window.innerWidth; cv.height = window.innerHeight; }
@@ -169,13 +188,13 @@
         var srcs = root.classList.contains('cc-shape') ? [[shape, mx, my]] : [[ring, rx, ry], [dot, mx, my]];
         srcs.forEach(function (s) {
             var el = s[0]; if (!el) return;
-            var cl = el.cloneNode(true); cl.classList.add('cc-clone');
+            var cl = el.cloneNode(true); cl.removeAttribute('popover'); cl.classList.remove('cc-top'); cl.classList.add('cc-clone');
             cl.classList.remove('cc-grow', 'cc-down');
             cl.style.transform = 'translate(' + s[1] + 'px,' + s[2] + 'px)';
             cl.style.animationDuration = life + 'ms';
             cl.style.scale = String(Math.max(0.2, (cfg().cursorTrailSize || 50) / 50));
             if (cfg().cursorTrailColor) { cl.style.setProperty('--cc-color', cfg().cursorTrailColor); cl.style.setProperty('--cc-blend', 'normal'); }
-            document.body.appendChild(cl); cloneCount++;
+            clonesBox.appendChild(cl); cloneCount++;
             setTimeout(function () { cl.remove(); cloneCount--; }, life + 30);
         });
     }
