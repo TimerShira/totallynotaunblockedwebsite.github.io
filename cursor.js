@@ -59,25 +59,31 @@
     // ---- same-origin app iframes (Settings etc.): forward their mouse events and hide the native cursor inside too ----
     var IF_CSS = 'html.cc-on,html.cc-on *{cursor:none!important}html.cc-on input:not([type=range]):not([type=checkbox]):not([type=color]):not([type=button]):not([type=radio]),html.cc-on textarea{cursor:text!important}';
     var attached = [];
-    function attach(ifr) {
+    var ZERO = function () { return { x: 0, y: 0 }; };
+    function attach(ifr, parentOff) {
         var d;
         try { d = ifr.contentDocument; if (!d || !d.documentElement || !d.body) return; } catch (e) { return; }
-        if (d.__cc) { syncDoc(d); return; }
-        d.__cc = 1;
+        var off = function () { var r = ifr.getBoundingClientRect(), p = parentOff(); return { x: r.left + p.x, y: r.top + p.y }; };
+        if (d.__cc) { d.__ccOff = off; syncDoc(d); scanDoc(d, off); return; }
+        d.__cc = 1; d.__ccOff = off;
         var st = d.createElement('style'); st.textContent = IF_CSS; (d.head || d.documentElement).appendChild(st);
         ifr.setAttribute('data-cc-same', '1');
-        function fwd(ev) { var r = ifr.getBoundingClientRect(); return { clientX: ev.clientX + r.left, clientY: ev.clientY + r.top, target: ev.target, fromFrame: true }; }
+        function fwd(ev) { var o = d.__ccOff(); return { clientX: ev.clientX + o.x, clientY: ev.clientY + o.y, target: ev.target, fromFrame: true }; }
         d.addEventListener('mousemove', function (ev) { onMove(fwd(ev)); }, true);
         d.addEventListener('mousedown', function (ev) { onDown(fwd(ev)); }, true);
         d.addEventListener('mouseup', onUp, true);
         d.addEventListener('dragend', onUp, true);
         attached.push(d);
         syncDoc(d);
+        scanDoc(d, off);
+    }
+    function scanDoc(doc, off) {
+        var f; try { f = doc.getElementsByTagName('iframe'); } catch (e) { return; }
+        for (var i = 0; i < f.length; i++) attach(f[i], off);
     }
     function syncDoc(d) { try { d.documentElement.classList.toggle('cc-on', root.classList.contains('cc-on')); } catch (e) {} }
     function scanFrames() {
-        var f = document.getElementsByTagName('iframe');
-        for (var i = 0; i < f.length; i++) attach(f[i]);
+        scanDoc(document, ZERO);
         attached = attached.filter(function (d) { try { return d.defaultView && d.documentElement; } catch (e) { return false; } });
     }
     function isSameFrame(el) { return !!(el && el.getAttribute && el.getAttribute('data-cc-same')); }
@@ -86,7 +92,7 @@
 
     window.applyCursor = function () {
         var c = cfg();
-        var on = !coarse && c.cursorOn !== false;
+        var on = !coarse && c.cursorOn !== false && !document.fullscreenElement;
         if (on) make();
         root.classList.toggle('cc-on', on);
         var st = c.cursorStyle || 'dotring';
@@ -289,8 +295,9 @@
     document.documentElement.addEventListener('mouseleave', function () { root.classList.add('cc-hidden'); });
     document.documentElement.addEventListener('mouseenter', function () { root.classList.remove('cc-hidden'); });
 
-    document.addEventListener('load', function (e) { if (e.target && e.target.tagName === 'IFRAME') setTimeout(function () { attach(e.target); }, 0); }, true);
+    document.addEventListener('load', function (e) { if (e.target && e.target.tagName === 'IFRAME') setTimeout(scanFrames, 0); }, true);
     setInterval(scanFrames, 800);
+    document.addEventListener('fullscreenchange', function () { window.applyCursor(); });
     function init() { window.applyCursor(); }
     if (document.body) init(); else document.addEventListener('DOMContentLoaded', init);
     // sysConfig is defined in script.js (loaded after this file): re-apply once it exists.
