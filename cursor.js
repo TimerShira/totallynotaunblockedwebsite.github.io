@@ -53,6 +53,32 @@
     function isClickable(el) {
         return !!(el && el.closest && el.closest('button, a, select, label, [role="button"], .dock-item, .drawer-item, .desktop-icon, .app-icon, .widget.card, .setting-card, .switch, input[type=range], input[type=checkbox], input[type=color], .win-btn, .win-header button'));
     }
+    // ---- same-origin app iframes (Settings etc.): forward their mouse events and hide the native cursor inside too ----
+    var IF_CSS = 'html.cc-on,html.cc-on *{cursor:none!important}html.cc-on input:not([type=range]):not([type=checkbox]):not([type=color]):not([type=button]):not([type=radio]),html.cc-on textarea{cursor:text!important}';
+    var attached = [];
+    function attach(ifr) {
+        var d;
+        try { d = ifr.contentDocument; if (!d || !d.documentElement || !d.body) return; } catch (e) { return; }
+        if (d.__cc) { syncDoc(d); return; }
+        d.__cc = 1;
+        var st = d.createElement('style'); st.textContent = IF_CSS; (d.head || d.documentElement).appendChild(st);
+        ifr.setAttribute('data-cc-same', '1');
+        function fwd(ev) { var r = ifr.getBoundingClientRect(); return { clientX: ev.clientX + r.left, clientY: ev.clientY + r.top, target: ev.target, fromFrame: true }; }
+        d.addEventListener('mousemove', function (ev) { onMove(fwd(ev)); }, true);
+        d.addEventListener('mousedown', function (ev) { onDown(fwd(ev)); }, true);
+        d.addEventListener('mouseup', onUp, true);
+        d.addEventListener('dragend', onUp, true);
+        attached.push(d);
+        syncDoc(d);
+    }
+    function syncDoc(d) { try { d.documentElement.classList.toggle('cc-on', root.classList.contains('cc-on')); } catch (e) {} }
+    function scanFrames() {
+        var f = document.getElementsByTagName('iframe');
+        for (var i = 0; i < f.length; i++) attach(f[i]);
+        attached = attached.filter(function (d) { try { return d.defaultView && d.documentElement; } catch (e) { return false; } });
+    }
+    function isSameFrame(el) { return !!(el && el.getAttribute && el.getAttribute('data-cc-same')); }
+
     function colorOf(c) { return c || ''; }
 
     window.applyCursor = function () {
@@ -72,10 +98,23 @@
         root.style.setProperty('--cc-size', (c.cursorSize || 30) + 'px');
         if (on && !running) { running = true; raf = requestAnimationFrame(loop); }
         if (!on) { running = false; cancelAnimationFrame(raf); }
+        attached.forEach(syncDoc); scanFrames();
     };
 
+    var vx = 0, vy = 0, lastEvt = 0;
+    // Cross-origin (e.g. game) iframes swallow mouse events with no 'leave' for us, which used to freeze the cursor.
+    // If events stop while the pointer was heading toward such an iframe, assume it went inside and hide.
+    function checkStall() {
+        if (root.classList.contains('cc-hidden') || (!vx && !vy)) return;
+        var len = Math.sqrt(vx * vx + vy * vy), ux = vx / len, uy = vy / len;
+        for (var d = 4; d <= 36; d += 8) {
+            var el = document.elementFromPoint(mx + ux * d, my + uy * d);
+            if (el && el.tagName === 'IFRAME' && !isSameFrame(el)) { root.classList.add('cc-hidden'); vx = vy = 0; return; }
+        }
+    }
     function loop() {
         if (!running) return;
+        if (lastEvt && performance.now() - lastEvt > 45) checkStall();
         var s = cfg().cursorSmooth; if (s === undefined) s = 45;
         var k = 1 - Math.min(0.95, s / 100);       // lerp factor
         rx += (mx - rx) * k; ry += (my - ry) * k;
@@ -93,11 +132,14 @@
     }
 
     function onMove(e) {
-        mx = e.clientX; my = e.clientY;
+        var now0 = performance.now();
+        if (!e.fromFrame) { vx = e.clientX - mx; vy = e.clientY - my; }
+        else { vx = vy = 0; }
+        mx = e.clientX; my = e.clientY; lastEvt = now0;
         if (!root.classList.contains('cc-on')) return;
         if (rx < -50) { rx = mx; ry = my; }
         var t = e.target;
-        var hide = isField(t) || (t && t.tagName === 'IFRAME');
+        var hide = isField(t) || (t && t.tagName === 'IFRAME' && !isSameFrame(t));
         root.classList.toggle('cc-hidden', hide);
         var clk = !hide && cfg().cursorHover !== false && isClickable(t);
         if (ring) ring.classList.toggle('cc-grow', clk);
@@ -116,22 +158,26 @@
     // pointer moved into an iframe (no events reach us there) or out of the page: hide instead of freezing
     document.addEventListener('mouseout', function (e) {
         var r = e.relatedTarget;
-        if (!r || r.tagName === 'IFRAME') root.classList.add('cc-hidden');
+        if (!r || (r.tagName === 'IFRAME' && !isSameFrame(r))) root.classList.add('cc-hidden');
     }, true);
-    document.addEventListener('mouseover', function (e) { if (e.target.tagName !== 'IFRAME') root.classList.remove('cc-hidden'); }, true);
+    document.addEventListener('mouseover', function (e) { if (e.target.tagName !== 'IFRAME' || isSameFrame(e.target)) root.classList.remove('cc-hidden'); }, true);
     window.addEventListener('blur', function () { if (document.activeElement && document.activeElement.tagName === 'IFRAME') root.classList.add('cc-hidden'); });
-    document.addEventListener('mousedown', function (e) {
+    function onDown(e) {
         if (!root.classList.contains('cc-on')) return;
         onMove(e);
         if (ring) ring.classList.add('cc-down');
         if (shape) shape.classList.add('cc-down');
         if (cfg().cursorClick !== false && !isField(e.target)) spawn('cc-ripple', e.clientX, e.clientY, 520);
-    }, true);
-    document.addEventListener('mouseup', function () { if (ring) ring.classList.remove('cc-down'); if (shape) shape.classList.remove('cc-down'); }, true);
+    }
+    document.addEventListener('mousedown', onDown, true);
+    function onUp() { if (ring) ring.classList.remove('cc-down'); if (shape) shape.classList.remove('cc-down'); }
+    document.addEventListener('mouseup', onUp, true);
     document.addEventListener('dragend', function () { if (ring) ring.classList.remove('cc-down'); }, true);
     document.documentElement.addEventListener('mouseleave', function () { root.classList.add('cc-hidden'); });
     document.documentElement.addEventListener('mouseenter', function () { root.classList.remove('cc-hidden'); });
 
+    document.addEventListener('load', function (e) { if (e.target && e.target.tagName === 'IFRAME') setTimeout(function () { attach(e.target); }, 0); }, true);
+    setInterval(scanFrames, 800);
     function init() { window.applyCursor(); }
     if (document.body) init(); else document.addEventListener('DOMContentLoaded', init);
     // sysConfig is defined in script.js (loaded after this file): re-apply once it exists.
