@@ -96,11 +96,114 @@
         root.classList.toggle('cc-has-color', !!col);
         if (col) root.style.setProperty('--cc-color', col); else root.style.removeProperty('--cc-color');
         root.style.setProperty('--cc-size', (c.cursorSize || 30) + 'px');
+        root.dataset.ccTrail = trailMode();
+        if (on && trailMode() !== 'off' && trailMode() !== 'clones') ensureCanvas();
         if (on && !running) { running = true; raf = requestAnimationFrame(loop); }
         if (!on) { running = false; cancelAnimationFrame(raf); }
         attached.forEach(syncDoc); scanFrames();
     };
 
+
+    // ---------------- trails ----------------
+    var cv, cx2, pts = [], parts = [], lastClone = 0, lastPt = { x: -1, y: -1 }, cloneCount = 0;
+    function trailMode() {
+        var c = cfg();
+        if (c.cursorTrailMode) return c.cursorTrailMode;
+        return c.cursorTrail ? 'dots' : 'off';
+    }
+    function trailLife() { var l = cfg().cursorTrailLen; if (!l) l = 30; return 150 + l * 20; }
+    function ensureCanvas() {
+        if (cv) return;
+        cv = document.createElement('canvas'); cv.id = 'cc-canvas';
+        document.body.appendChild(cv); cx2 = cv.getContext('2d'); sizeCanvas();
+        window.addEventListener('resize', sizeCanvas);
+    }
+    function sizeCanvas() { if (!cv) return; cv.width = window.innerWidth; cv.height = window.innerHeight; }
+    function trailColor(a, hue) {
+        if (hue !== undefined) return 'hsla(' + hue + ',100%,60%,' + a + ')';
+        var col = cfg().cursorColor;
+        if (!col) return 'rgba(255,255,255,' + a + ')';
+        var m = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(col);
+        return m ? 'rgba(' + parseInt(m[1], 16) + ',' + parseInt(m[2], 16) + ',' + parseInt(m[3], 16) + ',' + a + ')' : col;
+    }
+    function addTrailPoint(x, y) {
+        var mode = trailMode(); if (mode === 'off') return;
+        var now = performance.now();
+        if (mode === 'clones') {
+            var d = Math.hypot(x - lastPt.x, y - lastPt.y);
+            if (now - lastClone > 45 && d > 10) { lastClone = now; lastPt = { x: x, y: y }; spawnClone(); }
+            return;
+        }
+        ensureCanvas();
+        var dx = x - lastPt.x, dy = y - lastPt.y;
+        if (!dx && !dy) return;
+        if (mode === 'dots' || mode === 'bubbles') { if (dx * dx + dy * dy < 49) return; }
+        lastPt = { x: x, y: y };
+        pts.push({ x: x, y: y, t: now });
+        if (mode === 'sparkle' || mode === 'bubbles') {
+            for (var i = 0; i < (mode === 'sparkle' ? 2 : 1); i++)
+                parts.push({ x: x, y: y, vx: (Math.random() - .5) * 1.6, vy: (mode === 'bubbles' ? -0.5 - Math.random() : (Math.random() - .5) * 1.6), r: 2 + Math.random() * (mode === 'bubbles' ? 7 : 4), t: now, h: Math.random() * 360 });
+        }
+        if (pts.length > 400) pts.splice(0, pts.length - 400);
+        if (parts.length > 200) parts.splice(0, parts.length - 200);
+    }
+    function spawnClone() {
+        if (cloneCount > 40) return;
+        var life = trailLife();
+        var srcs = root.classList.contains('cc-shape') ? [[shape, mx, my]] : [[ring, rx, ry], [dot, mx, my]];
+        srcs.forEach(function (s) {
+            var el = s[0]; if (!el) return;
+            var cl = el.cloneNode(true); cl.removeAttribute('id'); cl.classList.add('cc-clone');
+            cl.classList.remove('cc-grow', 'cc-down');
+            cl.style.transform = 'translate(' + s[1] + 'px,' + s[2] + 'px)';
+            cl.style.animationDuration = life + 'ms';
+            document.body.appendChild(cl); cloneCount++;
+            setTimeout(function () { cl.remove(); cloneCount--; }, life + 30);
+        });
+    }
+    function drawTrail(now) {
+        var mode = trailMode();
+        if (!cv) return;
+        if (mode === 'off' || mode === 'clones') { if (pts.length || parts.length) { pts = []; parts = []; } cx2.clearRect(0, 0, cv.width, cv.height); return; }
+        var life = trailLife();
+        while (pts.length && now - pts[0].t > life) pts.shift();
+        parts = parts.filter(function (p) { return now - p.t < life; });
+        cx2.clearRect(0, 0, cv.width, cv.height);
+        cx2.lineCap = 'round'; cx2.lineJoin = 'round';
+        var size = (cfg().cursorSize || 30), i, p, a, q;
+        if (mode === 'dots') {
+            for (i = 0; i < pts.length; i++) { p = pts[i]; a = 1 - (now - p.t) / life; cx2.fillStyle = trailColor(a * .7); cx2.beginPath(); cx2.arc(p.x, p.y, 2 + 4 * a, 0, 6.3); cx2.fill(); }
+        } else if (mode === 'line' || mode === 'comet' || mode === 'rainbow') {
+            var maxW = mode === 'comet' ? size * 0.5 : Math.max(3, size * 0.22);
+            if (mode === 'comet') { cx2.shadowBlur = 18; cx2.shadowColor = trailColor(1); }
+            for (i = 1; i < pts.length; i++) {
+                p = pts[i - 1]; q = pts[i];
+                if (q.t - p.t > 120) continue;                 // pointer paused: break the line
+                a = 1 - (now - q.t) / life;
+                cx2.strokeStyle = trailColor(a * .9, mode === 'rainbow' ? ((q.t * 0.25) % 360) : undefined);
+                cx2.lineWidth = Math.max(0.5, maxW * a);
+                cx2.beginPath(); cx2.moveTo(p.x, p.y); cx2.lineTo(q.x, q.y); cx2.stroke();
+            }
+            cx2.shadowBlur = 0;
+        } else if (mode === 'sparkle') {
+            parts.forEach(function (s) {
+                a = 1 - (now - s.t) / life; var age = (now - s.t) / 16;
+                var x = s.x + s.vx * age, y = s.y + s.vy * age + age * age * 0.01, r = s.r * (0.4 + a);
+                cx2.fillStyle = trailColor(a, cfg().cursorColor ? undefined : s.h);
+                cx2.beginPath();
+                cx2.moveTo(x, y - r * 1.6); cx2.quadraticCurveTo(x, y, x + r * 1.6, y); cx2.quadraticCurveTo(x, y, x, y + r * 1.6);
+                cx2.quadraticCurveTo(x, y, x - r * 1.6, y); cx2.quadraticCurveTo(x, y, x, y - r * 1.6); cx2.fill();
+            });
+        } else if (mode === 'bubbles') {
+            parts.forEach(function (s) {
+                a = 1 - (now - s.t) / life; var age = (now - s.t) / 16;
+                var x = s.x + s.vx * age + Math.sin(age * 0.15 + s.h) * 6, y = s.y + s.vy * age;
+                cx2.strokeStyle = trailColor(a * .85); cx2.lineWidth = 1.6;
+                cx2.beginPath(); cx2.arc(x, y, s.r * (1 + (1 - a) * 0.8), 0, 6.3); cx2.stroke();
+                cx2.fillStyle = trailColor(a * .12); cx2.fill();
+            });
+        }
+    }
     var vx = 0, vy = 0, lastEvt = 0;
     // Cross-origin (e.g. game) iframes swallow mouse events with no 'leave' for us, which used to freeze the cursor.
     // If events stop while the pointer was heading toward such an iframe, assume it went inside and hide.
@@ -115,6 +218,7 @@
     function loop() {
         if (!running) return;
         if (lastEvt && performance.now() - lastEvt > 45) checkStall();
+        if (cv) drawTrail(performance.now());
         var s = cfg().cursorSmooth; if (s === undefined) s = 45;
         var k = 1 - Math.min(0.95, s / 100);       // lerp factor
         rx += (mx - rx) * k; ry += (my - ry) * k;
@@ -146,10 +250,7 @@
         var st = cfg().cursorStyle || 'dotring';
         if (HANDS[st]) setShape(st, clk);
         else if (SHAPES[st] && shape) shape.classList.toggle('cc-grow', clk);
-        if (cfg().cursorTrail && !hide) {
-            var now = performance.now();
-            if (now - lastTrail > 28) { lastTrail = now; spawn('cc-trail', mx, my, 520); }
-        }
+        if (!hide && !root.classList.contains('cc-hidden')) addTrailPoint(mx, my);
     }
     document.addEventListener('pointermove', onMove, true);
     document.addEventListener('mousemove', onMove, true);

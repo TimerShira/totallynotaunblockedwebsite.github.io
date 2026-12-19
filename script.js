@@ -76,7 +76,8 @@ if(!sysConfig.cursorStyle) sysConfig.cursorStyle = 'arrow';
 if(sysConfig.cursorColor === undefined) sysConfig.cursorColor = '';
 if(!sysConfig.cursorSize) sysConfig.cursorSize = 30;
 if(sysConfig.cursorSmooth === undefined) sysConfig.cursorSmooth = 45;
-if(sysConfig.cursorTrail === undefined) sysConfig.cursorTrail = false;
+if(!sysConfig.cursorTrailMode) sysConfig.cursorTrailMode = sysConfig.cursorTrail ? 'dots' : 'off';
+if(!sysConfig.cursorTrailLen) sysConfig.cursorTrailLen = 30;
 if(sysConfig.cursorHover === undefined) sysConfig.cursorHover = true;
 if(sysConfig.cursorClick === undefined) sysConfig.cursorClick = true;
 applyFpsVisibility();
@@ -944,8 +945,21 @@ function openWindow(id) {
                         <input type="range" id="cur-smooth" min="0" max="90" step="1" oninput="window.parent.updateSysSetting('cursorSmooth',+this.value)">
                     </div>
                     <div class="setting-card">
-                        <div class="setting-text"><b>Cursor Trail</b><small>A soft fading tail behind the pointer</small></div>
-                        <label class="switch"><input type="checkbox" id="cur-trail" onchange="window.parent.updateSysSetting('cursorTrail',this.checked)"><span class="slider"></span></label>
+                        <div class="setting-text"><b>Cursor Trail</b><small>Clones, comet, rainbow, sparkles and more</small></div>
+                        <select id="cur-trail" onchange="window.parent.updateSysSetting('cursorTrailMode',this.value)">
+                            <option value="off">Off</option>
+                            <option value="clones">Clone cursors</option>
+                            <option value="dots">Dots</option>
+                            <option value="line">Line</option>
+                            <option value="comet">Comet</option>
+                            <option value="rainbow">Rainbow</option>
+                            <option value="sparkle">Sparkles</option>
+                            <option value="bubbles">Bubbles</option>
+                        </select>
+                    </div>
+                    <div class="setting-card">
+                        <div class="setting-text"><b>Trail Length</b><small>How long the trail lingers</small></div>
+                        <input type="range" id="cur-traillen" min="3" max="60" step="1" oninput="window.parent.updateSysSetting('cursorTrailLen',+this.value)">
                     </div>
                     <div class="setting-card">
                         <div class="setting-text"><b>Grow On Buttons</b><small>The ring swells when you hover something clickable</small></div>
@@ -995,7 +1009,8 @@ function openWindow(id) {
                         document.getElementById('cur-color').value = prefs.cursorColor || '#ffffff';
                         document.getElementById('cur-size').value = prefs.cursorSize;
                         document.getElementById('cur-smooth').value = prefs.cursorSmooth;
-                        document.getElementById('cur-trail').checked = prefs.cursorTrail;
+                        document.getElementById('cur-trail').value = prefs.cursorTrailMode;
+                        document.getElementById('cur-traillen').value = prefs.cursorTrailLen;
                         document.getElementById('cur-hover').checked = prefs.cursorHover;
                         document.getElementById('cur-click').checked = prefs.cursorClick;
                         document.getElementById('chk-idle').checked = prefs.idleLock;
