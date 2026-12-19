@@ -72,7 +72,7 @@ if(!sysConfig.wpLoopDefaultV2) { sysConfig.wpLoop = true; sysConfig.wpLoopDefaul
 if(sysConfig.showFps === undefined) sysConfig.showFps = false;
 // custom cursor defaults
 if(sysConfig.cursorOn === undefined) sysConfig.cursorOn = true;
-if(!sysConfig.cursorStyle) sysConfig.cursorStyle = 'dotring';
+if(!sysConfig.cursorStyle) sysConfig.cursorStyle = 'arrow';
 if(sysConfig.cursorColor === undefined) sysConfig.cursorColor = '';
 if(!sysConfig.cursorSize) sysConfig.cursorSize = 30;
 if(sysConfig.cursorSmooth === undefined) sysConfig.cursorSmooth = 45;
@@ -904,12 +904,31 @@ function openWindow(id) {
                         <label class="switch"><input type="checkbox" id="cur-on" onchange="window.parent.updateSysSetting('cursorOn',this.checked)"><span class="slider"></span></label>
                     </div>
                     <div class="setting-card">
-                        <div class="setting-text"><b>Cursor Style</b><small>Dot &amp; ring, dot, ring or soft glow</small></div>
+                        <div class="setting-text"><b>Cursor Style</b><small>Windows-style arrow, smooth ring, or fun shapes</small></div>
                         <select id="cur-style" onchange="window.parent.updateSysSetting('cursorStyle',this.value)">
+                            <optgroup label="Pointers">
+                            <option value="arrow">Arrow (Windows-like)</option>
+                            <option value="arrowdark">Arrow (dark)</option>
+                            </optgroup>
+                            <optgroup label="Smooth">
                             <option value="dotring">Dot &amp; ring</option>
                             <option value="dot">Dot</option>
                             <option value="ring">Ring</option>
                             <option value="glow">Glow</option>
+                            </optgroup>
+                            <optgroup label="Shapes">
+                            <option value="crosshair">Crosshair</option>
+                            <option value="plus">Plus</option>
+                            <option value="x">X</option>
+                            <option value="target">Target</option>
+                            <option value="square">Square</option>
+                            <option value="ring2">Circle</option>
+                            <option value="diamond">Diamond</option>
+                            <option value="triangle">Triangle</option>
+                            <option value="star">Star</option>
+                            <option value="heart">Heart</option>
+                            <option value="bolt">Lightning</option>
+                            </optgroup>
                         </select>
                     </div>
                     <div class="setting-card">
