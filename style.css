@@ -1490,3 +1490,42 @@ html.dock-long #dock-container { min-width: min(var(--dock-len, 0px), calc(100vw
 #cc-ring.cc-top { border: 2px solid var(--cc-color, #fff); }
 html.cc-style-glow #cc-ring.cc-top { border: 0; background: radial-gradient(circle, var(--cc-color, #fff) 0%, transparent 70%); }
 #cc-canvas.cc-top { width: 100vw; height: 100vh; }
+
+/* ======================= Access gate, "Enter TRRN" and lock screen ======================= */
+/* Plain and typographic on purpose: flat black, one font, thin lines, no glow or gradients. */
+#boot-layer { background: #070708; }
+#boot-layer::after { content: ""; position: absolute; inset: 0; z-index: 1; pointer-events: none; background: radial-gradient(ellipse at center, transparent 55%, rgba(0,0,0,.55) 100%); }
+#boot-layer #boot-video { z-index: 5; }
+#gate-vignette { z-index: 6; }
+
+/* gate: no box, just text and a line */
+#access-gate { z-index: 3; width: min(360px, 88vw); }
+.gate-title { font-size: 1.25rem; letter-spacing: .5em; margin: 0 0 12px .5em; text-shadow: none; font-weight: normal; color: #f2f2f2; }
+.gate-sub { font-size: .62rem; letter-spacing: .22em; color: rgba(255,255,255,.38); margin: 0 auto 54px; line-height: 1.9; text-transform: uppercase; max-width: 26em; }
+#access-input { width: 100%; padding: 10px 4px; font-size: 18px; letter-spacing: .5em; text-indent: .5em; text-align: center; color: #fff;
+    background: transparent; border: 0; border-bottom: 1px solid rgba(255,255,255,.28); border-radius: 0; box-shadow: none;
+    -webkit-backdrop-filter: none; backdrop-filter: none; transition: border-color .25s; }
+#access-input::placeholder { color: rgba(255,255,255,.28); letter-spacing: .3em; font-size: 12px; text-transform: uppercase; }
+#access-input:focus { outline: none; border-bottom-color: #fff; box-shadow: none; }
+#access-input.wrong { border-bottom-color: #c44; animation: gate-shake 0.35s; }
+#access-msg { min-height: 1.6em; margin-top: 22px; font-size: .85rem; letter-spacing: .06em; color: rgba(255,255,255,.6); font-weight: 500; }
+
+/* Enter TRRN */
+#boot-content { z-index: 3; }
+.boot-logo { font-size: clamp(2.6rem, 8vw, 4.2rem); letter-spacing: .3em; margin: 0 0 12px .3em; text-shadow: none; font-weight: normal; color: #f4f4f4; }
+#boot-content .boot-sub { font-size: .72rem; letter-spacing: .3em; color: rgba(255,255,255,.42); margin: 0 0 56px .3em; opacity: 1; transform: none; }
+#boot-btn { padding: 13px 38px; font-size: .8rem; letter-spacing: .32em; text-transform: uppercase; border-radius: 2px; background: transparent;
+    border: 1px solid rgba(255,255,255,.4); box-shadow: none; transition: background .2s, color .2s, border-color .2s; }
+#boot-btn:hover { background: #f4f4f4; color: #070708; border-color: #f4f4f4; box-shadow: none; }
+.boot__hint { margin-top: 22px; font-size: .62rem; letter-spacing: .2em; text-transform: uppercase; color: rgba(255,255,255,.28); }
+
+/* Lock screen */
+#lock-screen::after { content: ""; position: absolute; inset: 0; z-index: 2; pointer-events: none; background: linear-gradient(rgba(0,0,0,.28), rgba(0,0,0,.28)); }
+.lock-content { text-shadow: 0 2px 24px rgba(0,0,0,.45); }
+.l-day { font-size: clamp(2.8rem, 10vw, 6.2rem); letter-spacing: .2em; margin: 0 0 8px .2em; line-height: 1; color: #fff; }
+.l-date { font-size: .95rem; letter-spacing: .38em; font-weight: 600; color: rgba(255,255,255,.85); margin: 0 0 6px .38em; }
+.l-time { font-size: .9rem; letter-spacing: .3em; font-weight: 600; color: rgba(255,255,255,.7); }
+.lock-hint { position: absolute; left: 0; right: 0; bottom: 5vh; z-index: 11; text-align: center; font-size: .62rem; letter-spacing: .3em; text-transform: uppercase; color: rgba(255,255,255,.5); opacity: 0; }
+.lock-hint i { display: none; }
+#lock-screen.active .lock-hint { animation: hint-in 1s ease forwards 1.2s; }
+@keyframes hint-in { to { opacity: 1; } }
