@@ -70,6 +70,15 @@ if(sysConfig.wpLoop === undefined) sysConfig.wpLoop = true;
 // One-time switch: looping wallpapers became the default, so turn it on for people who still have the old default saved.
 if(!sysConfig.wpLoopDefaultV2) { sysConfig.wpLoop = true; sysConfig.wpLoopDefaultV2 = true; try { localStorage.setItem('cine_sys_config', JSON.stringify(sysConfig)); } catch(e) {} }
 if(sysConfig.showFps === undefined) sysConfig.showFps = false;
+// custom cursor defaults
+if(sysConfig.cursorOn === undefined) sysConfig.cursorOn = true;
+if(!sysConfig.cursorStyle) sysConfig.cursorStyle = 'dotring';
+if(sysConfig.cursorColor === undefined) sysConfig.cursorColor = '';
+if(!sysConfig.cursorSize) sysConfig.cursorSize = 30;
+if(sysConfig.cursorSmooth === undefined) sysConfig.cursorSmooth = 45;
+if(sysConfig.cursorTrail === undefined) sysConfig.cursorTrail = false;
+if(sysConfig.cursorHover === undefined) sysConfig.cursorHover = true;
+if(sysConfig.cursorClick === undefined) sysConfig.cursorClick = true;
 applyFpsVisibility();
 if(['shiny','glass','legacy'].indexOf(sysConfig.taskbarStyle) < 0) sysConfig.taskbarStyle = 'shiny';
 function applyTaskbarStyle() {
@@ -126,6 +135,7 @@ window.updateSysSetting = function(key, value) {
     if(key === 'showFps') applyFpsVisibility();
     if(key === 'taskbarStyle') applyTaskbarStyle();
     if(key === 'theme') applyTheme();
+    if(key.indexOf('cursor') === 0 && window.applyCursor) window.applyCursor();
     if(key === 'wpLoop') updateWallpaperLoop();
 };
 
@@ -838,6 +848,12 @@ function openWindow(id) {
                         input:checked + .slider:before { transform: translateX(20px); background-color: #000; }
                         input[type="text"], select { background: rgba(0,0,0,0.35); color: #fff; border: 1px solid var(--hair); padding: 8px 12px; border-radius: 10px; font-family: 'Rajdhani', sans-serif; font-size: 14px; font-weight: 600; }
                         select option { background: #15151b; color: #fff; }
+                        input[type="range"] { width: 150px; accent-color: #fff; }
+                        input[type="color"] { width: 40px; height: 30px; padding: 0; border: 1px solid var(--hair); border-radius: 8px; background: none; cursor: pointer; }
+                        .cur-color-wrap { display: flex; align-items: center; gap: 8px; }
+                        .mini-btn { background: rgba(255,255,255,0.12); color: inherit; border: 1px solid var(--hair); border-radius: 8px; padding: 5px 10px; font: inherit; font-weight: 700; cursor: pointer; }
+                        .mini-btn:hover { background: rgba(255,255,255,0.25); }
+                        html[data-theme="light"] input[type="range"] { accent-color: #14141a; }
                         input:focus, select:focus { border-color: rgba(255,255,255,0.5); box-shadow: 0 0 16px rgba(255,255,255,0.12); }
                         html[data-theme="light"] { --hair: rgba(0,0,0,0.14); }
                         html[data-theme="light"] body { color: #14141a; }
@@ -882,6 +898,44 @@ function openWindow(id) {
                         <div class="setting-text"><b>FPS Counter</b><small>Shows the frame rate in the corner</small></div>
                         <label class="switch"><input type="checkbox" id="chk-fps" onchange="window.parent.updateSysSetting('showFps',this.checked)"><span class="slider"></span></label>
                     </div>
+                    <div class="group">Cursor</div>
+                    <div class="setting-card">
+                        <div class="setting-text"><b>Custom Cursor</b><small>Replaces the arrow with a smooth glowing pointer</small></div>
+                        <label class="switch"><input type="checkbox" id="cur-on" onchange="window.parent.updateSysSetting('cursorOn',this.checked)"><span class="slider"></span></label>
+                    </div>
+                    <div class="setting-card">
+                        <div class="setting-text"><b>Cursor Style</b><small>Dot &amp; ring, dot, ring or soft glow</small></div>
+                        <select id="cur-style" onchange="window.parent.updateSysSetting('cursorStyle',this.value)">
+                            <option value="dotring">Dot &amp; ring</option>
+                            <option value="dot">Dot</option>
+                            <option value="ring">Ring</option>
+                            <option value="glow">Glow</option>
+                        </select>
+                    </div>
+                    <div class="setting-card">
+                        <div class="setting-text"><b>Cursor Color</b><small>Auto adapts to light and dark backgrounds</small></div>
+                        <span class="cur-color-wrap"><input type="color" id="cur-color" oninput="window.parent.updateSysSetting('cursorColor',this.value)"><button type="button" class="mini-btn" onclick="window.parent.updateSysSetting('cursorColor',''); document.getElementById('cur-color').value='#ffffff'">Auto</button></span>
+                    </div>
+                    <div class="setting-card">
+                        <div class="setting-text"><b>Cursor Size</b><small>How big the pointer is</small></div>
+                        <input type="range" id="cur-size" min="14" max="64" step="1" oninput="window.parent.updateSysSetting('cursorSize',+this.value)">
+                    </div>
+                    <div class="setting-card">
+                        <div class="setting-text"><b>Cursor Smoothness</b><small>Left: instant. Right: floaty and soft</small></div>
+                        <input type="range" id="cur-smooth" min="0" max="90" step="1" oninput="window.parent.updateSysSetting('cursorSmooth',+this.value)">
+                    </div>
+                    <div class="setting-card">
+                        <div class="setting-text"><b>Cursor Trail</b><small>A soft fading tail behind the pointer</small></div>
+                        <label class="switch"><input type="checkbox" id="cur-trail" onchange="window.parent.updateSysSetting('cursorTrail',this.checked)"><span class="slider"></span></label>
+                    </div>
+                    <div class="setting-card">
+                        <div class="setting-text"><b>Grow On Buttons</b><small>The ring swells when you hover something clickable</small></div>
+                        <label class="switch"><input type="checkbox" id="cur-hover" onchange="window.parent.updateSysSetting('cursorHover',this.checked)"><span class="slider"></span></label>
+                    </div>
+                    <div class="setting-card">
+                        <div class="setting-text"><b>Click Ripple</b><small>A small pulse where you click</small></div>
+                        <label class="switch"><input type="checkbox" id="cur-click" onchange="window.parent.updateSysSetting('cursorClick',this.checked)"><span class="slider"></span></label>
+                    </div>
                     <div class="group">Startup</div>
                     <div class="setting-card">
                         <div class="setting-text"><b>Fast Boot</b><small>Skips the startup sequence</small></div>
@@ -917,6 +971,14 @@ function openWindow(id) {
                         try { document.documentElement.setAttribute('data-theme', window.parent.document.documentElement.getAttribute('data-theme')); } catch(e) {}
                         document.getElementById('chk-fps').checked = prefs.showFps;
                         document.getElementById('chk-boot').checked = prefs.shortBoot;
+                        document.getElementById('cur-on').checked = prefs.cursorOn;
+                        document.getElementById('cur-style').value = prefs.cursorStyle;
+                        document.getElementById('cur-color').value = prefs.cursorColor || '#ffffff';
+                        document.getElementById('cur-size').value = prefs.cursorSize;
+                        document.getElementById('cur-smooth').value = prefs.cursorSmooth;
+                        document.getElementById('cur-trail').checked = prefs.cursorTrail;
+                        document.getElementById('cur-hover').checked = prefs.cursorHover;
+                        document.getElementById('cur-click').checked = prefs.cursorClick;
                         document.getElementById('chk-idle').checked = prefs.idleLock;
                         document.getElementById('chk-redir').checked = prefs.redirectConfirm;
                         document.getElementById('cloak-select').value = prefs.cloak;

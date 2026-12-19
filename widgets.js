@@ -113,6 +113,7 @@
         lab.textContent = o.label || '';
         lab.style.display = o.label ? '' : 'none';
         tm.textContent = t + suffix;
+        box.style.setProperty('--ch', String((t + suffix).length));
         dt.textContent = o.date ? d.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' }) : '';
         dt.style.display = o.date ? '' : 'none';
     }
@@ -154,10 +155,35 @@
         var t = body.querySelector('.wg-text');
         if (!t) { body.textContent = ''; t = h('div', 'wg-text'); body.appendChild(t); }
         t.textContent = o.text || '';
-        t.style.fontSize = (o.size || 22) + 'px';
         t.style.textAlign = o.align || 'left';
         t.style.fontWeight = o.bold ? '800' : '500';
         if (!o.text) { t.textContent = 'Double-click to edit'; t.style.opacity = '0.5'; } else { t.style.opacity = ''; }
+        t.classList.toggle('wg-fit', o.autofit !== false);
+        if (o.autofit === false) t.style.fontSize = (o.size || 22) + 'px';
+        else fitText(w);
+    }
+
+    // Make the text as large as fits inside the widget, so tall, thin or tiny widgets all stay readable.
+    function fitText(w) {
+        var el = els[w.id];
+        if (!el || w.o.autofit === false) return;
+        var t = el.querySelector('.wg-text');
+        if (!t || !t.clientWidth || !t.clientHeight) return;
+        var lo = 8, hi = 400, best = lo;
+        while (lo <= hi) {
+            var mid = (lo + hi) >> 1;
+            t.style.fontSize = mid + 'px';
+            if (t.scrollHeight <= t.clientHeight + 1 && t.scrollWidth <= t.clientWidth + 1) { best = mid; lo = mid + 1; } else { hi = mid - 1; }
+        }
+        t.style.fontSize = best + 'px';
+    }
+    function watchSize(w, el) {
+        if (!window.ResizeObserver) return;
+        var raf = 0;
+        new ResizeObserver(function () {
+            if (w.type !== 'text' || raf) return;
+            raf = requestAnimationFrame(function () { raf = 0; fitText(w); });
+        }).observe(el);
     }
 
     function fillImage(w, body) {
@@ -263,6 +289,7 @@
         applyLook(w);
         fillContent(w);
         wire(el, w);
+        watchSize(w, el);
         if (w.type === 'image' && w.o.hasImage && !imageUrls[w.id]) {
             getBlob(w.id).then(function (b) { if (b && els[w.id]) { setImageUrl(w.id, b); fillContent(w); } }).catch(function () {
                 var body = el.querySelector('.wg-body'); body.textContent = ''; body.appendChild(h('div', 'wg-empty', 'Image not available'));
@@ -345,7 +372,7 @@
         var o = { bg: 'glass', radius: 18, color: '' };
         if (type === 'clock') { o.h24 = false; o.seconds = false; o.date = true; o.label = ''; }
         if (type === 'calendar') { o.monday = false; }
-        if (type === 'text') { o.text = 'Hello \u{1F44B}'; o.size = 24; o.align = 'left'; o.bold = true; }
+        if (type === 'text') { o.text = 'Hello \u{1F44B}'; o.size = 24; o.align = 'left'; o.bold = true; o.autofit = true; }
         if (type === 'image') { o.fit = 'cover'; o.url = ''; o.hasImage = false; o.bg = 'none'; o.radius = 18; }
         return o;
     }
@@ -506,7 +533,10 @@
             var ta = h('textarea'); ta.rows = 4; ta.maxLength = 2000; ta.value = o.text || '';
             ta.oninput = function () { o.text = ta.value; changed(w); };
             body.appendChild(row('Text', ta));
-            body.appendChild(row('Size', range(10, 96, o.size || 24, function (v) { o.size = v; changed(w); })));
+            var sizeRange = range(10, 96, o.size || 24, function (v) { o.size = v; changed(w); });
+            sizeRange.disabled = o.autofit !== false;
+            body.appendChild(row('Fit text to widget', checkbox(o.autofit !== false, function (v) { o.autofit = v; sizeRange.disabled = v; changed(w); })));
+            body.appendChild(row('Size (fit off)', sizeRange));
             body.appendChild(row('Align', select({ left: 'Left', center: 'Center', right: 'Right' }, o.align || 'left', function (v) { o.align = v; changed(w); })));
             body.appendChild(row('Bold', checkbox(o.bold, function (v) { o.bold = v; changed(w); })));
             setTimeout(function () { ta.focus(); ta.select(); }, 30);

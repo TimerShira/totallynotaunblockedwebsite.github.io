@@ -1401,3 +1401,43 @@ html[data-theme="light"].ui-legacy .widget.wg-bg-glass { background: rgba(244,24
 /* dragging an app out of a folder: the window fades so you can see where you are dropping */
 #folder-view.dragging-out { background: transparent !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; pointer-events: none; }
 #folder-view.dragging-out .folder-view-inner { opacity: 0.32; }
+
+/* ---- widget text adapts to any size (thin / tall / tiny) ---- */
+.wg-text { overflow-wrap: anywhere; word-break: normal; padding: min(14px, 4cqmin) min(16px, 5cqmin); }
+.wg-text.wg-fit { overflow: hidden; }
+.wg-clock { container-type: size; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 3cqmin; box-sizing: border-box; overflow: hidden; }
+.wg-clock-time { font-size: min(34cqh, calc(94cqw / (var(--ch, 5) * 0.62))); letter-spacing: 0; max-width: 100%; }
+.wg-clock-date { font-size: clamp(8px, min(9cqh, 6.5cqw), 18px); white-space: normal; line-height: 1.15; max-width: 100%; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.wg-clock-label { font-size: clamp(8px, min(8cqh, 6cqw), 14px); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wg-card { gap: min(15px, 4cqw); padding: 0 min(16px, 4cqw); }
+.wg-card-info strong { font-size: clamp(10px, min(22cqh, 7cqw), 18px); white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.wg-card-info small { font-size: clamp(8px, min(16cqh, 5.5cqw), 13px); white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+@container (max-width: 130px) { .wg-card-icon { display: none; } .wg-card-tail { display: none !important; } }
+
+/* ---- custom cursor ---- */
+#cc-dot, #cc-ring, .cc-trail, .cc-ripple { position: fixed; left: 0; top: 0; pointer-events: none; z-index: 2147483647; border-radius: 50%; opacity: 0; will-change: transform; }
+html.cc-on #cc-dot, html.cc-on #cc-ring { opacity: 1; }
+html.cc-on.cc-hidden #cc-dot, html.cc-on.cc-hidden #cc-ring { opacity: 0; }
+#cc-dot { width: 8px; height: 8px; margin: -4px 0 0 -4px; background: var(--cc-color, #fff); mix-blend-mode: var(--cc-blend, difference); transition: opacity .15s; }
+#cc-ring { width: var(--cc-size, 30px); height: var(--cc-size, 30px); margin: calc(var(--cc-size, 30px) / -2) 0 0 calc(var(--cc-size, 30px) / -2); border: 2px solid var(--cc-color, #fff); mix-blend-mode: var(--cc-blend, difference); transition: opacity .15s, width .18s var(--ease, ease), height .18s var(--ease, ease), margin .18s var(--ease, ease), background .18s; }
+#cc-ring.cc-grow { width: calc(var(--cc-size, 30px) * 1.55); height: calc(var(--cc-size, 30px) * 1.55); margin: calc(var(--cc-size, 30px) * -0.775) 0 0 calc(var(--cc-size, 30px) * -0.775); background: color-mix(in srgb, var(--cc-color, #fff) 18%, transparent); }
+#cc-ring.cc-down { width: calc(var(--cc-size, 30px) * 0.7); height: calc(var(--cc-size, 30px) * 0.7); margin: calc(var(--cc-size, 30px) * -0.35) 0 0 calc(var(--cc-size, 30px) * -0.35); }
+html.cc-style-dot #cc-ring, html.cc-style-ring #cc-dot { display: none; }
+html.cc-style-dot #cc-dot { width: calc(var(--cc-size, 30px) * 0.35); height: calc(var(--cc-size, 30px) * 0.35); margin: calc(var(--cc-size, 30px) * -0.175) 0 0 calc(var(--cc-size, 30px) * -0.175); }
+html.cc-style-glow #cc-dot { display: none; }
+html.cc-style-glow #cc-ring { border: 0; background: radial-gradient(circle, var(--cc-color, #fff) 0%, transparent 70%); opacity: .75; mix-blend-mode: normal; width: calc(var(--cc-size, 30px) * 1.6); height: calc(var(--cc-size, 30px) * 1.6); margin: calc(var(--cc-size, 30px) * -0.8) 0 0 calc(var(--cc-size, 30px) * -0.8); filter: blur(2px); }
+html.cc-style-glow.cc-hidden #cc-ring { opacity: 0; }
+html.cc-has-color #cc-dot, html.cc-has-color #cc-ring { --cc-blend: normal; }
+html.cc-has-color #cc-dot, html.cc-has-color #cc-ring:not(.cc-glowring) { box-shadow: 0 0 0 1px rgba(0,0,0,.35), 0 0 12px color-mix(in srgb, var(--cc-color) 55%, transparent); }
+.cc-trail { width: 8px; height: 8px; margin: -4px 0 0 -4px; background: var(--cc-color, #fff); mix-blend-mode: var(--cc-blend, difference); animation: cc-fade .5s ease-out forwards; }
+@keyframes cc-fade { from { opacity: .6; scale: 1; } to { opacity: 0; scale: .2; } }
+.cc-ripple { width: 10px; height: 10px; margin: -5px 0 0 -5px; border: 2px solid var(--cc-color, #fff); mix-blend-mode: var(--cc-blend, difference); animation: cc-rip .5s ease-out forwards; }
+@keyframes cc-rip { from { opacity: .9; scale: 1; } to { opacity: 0; scale: 5; } }
+html.cc-on, html.cc-on * { cursor: none !important; }
+html.cc-on input[type="text"], html.cc-on input[type="password"], html.cc-on input[type="search"], html.cc-on input:not([type]), html.cc-on textarea, html.cc-on [contenteditable="true"] { cursor: text !important; }
+html.cc-on [class*="win-resize-n"], html.cc-on [class*="win-resize-s"], html.cc-on [class*="win-resize-e"], html.cc-on [class*="win-resize-w"] { cursor: revert !important; }
+html.cc-on .win-resize-n, html.cc-on .win-resize-s { cursor: ns-resize !important; }
+html.cc-on .win-resize-e, html.cc-on .win-resize-w { cursor: ew-resize !important; }
+html.cc-on .win-resize-ne, html.cc-on .win-resize-sw { cursor: nesw-resize !important; }
+html.cc-on .win-resize-nw, html.cc-on .win-resize-se, html.cc-on .wg-resize { cursor: nwse-resize !important; }
+html.cc-on #split-divider { cursor: ew-resize !important; }
