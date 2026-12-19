@@ -397,20 +397,16 @@ document.addEventListener('DOMContentLoaded', function() {
 
 function renderUI() {
     let dock = document.getElementById('dock-container');
-    let dHTML = '<div class="dock-item" onclick="toggleStartMenu()"><img src="https://missionsupport.archden.org/wp-content/uploads/2022/02/windows11-icon.png"></div><div class="dock-sep"></div><div class="dock-item" onclick="toggleAppDrawer()"><svg width="24" height="24" viewBox="0 0 24 24" fill="#aaa"><path d="M4 4h4v4H4zm6 0h4v4h-4zm6 0h4v4h-4zM4 10h4v4H4zm6 0h4v4h-4zm6 0h4v4h-4zM4 16h4v4H4zm6 0h4v4h-4zm6 0h4v4h-4z"/></svg></div><div class="dock-sep"></div>';
+    let dHTML = '<div class="dock-item dock-apps" title="All apps" onclick="toggleAppDrawer()"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="5" r="1.9"/><circle cx="12" cy="5" r="1.9"/><circle cx="19" cy="5" r="1.9"/><circle cx="5" cy="12" r="1.9"/><circle cx="12" cy="12" r="1.9"/><circle cx="19" cy="12" r="1.9"/><circle cx="5" cy="19" r="1.9"/><circle cx="12" cy="19" r="1.9"/><circle cx="19" cy="19" r="1.9"/></svg></div><div class="dock-sep"></div>';
     
-    let pGrid = document.getElementById('pinned-grid');
-    let pHTML = '';
     
     for(let id in APPS) {
         if(APPS[id].pinned) {
             dHTML += '<div class="dock-item" data-id="'+id+'" onmousedown="DragSystem.start(event,this,\'dock\',\''+id+'\')" onclick="toggleApp(\''+id+'\')" oncontextmenu="openDockCtx(event, \''+id+'\')"><img src="'+APPS[id].icon+'"></div>';
-            pHTML += '<div class="pinned-item" onclick="toggleApp(\''+id+'\')"><img src="'+APPS[id].icon+'"><span>'+APPS[id].title+'</span></div>';
         }
     }
     
     dock.innerHTML = dHTML;
-    pGrid.innerHTML = pHTML;
     populateDrawer();
 }
 
@@ -1715,7 +1711,7 @@ function openWallpaperMenu() {
     }
 }
 
-var sInp = document.getElementById('start-search-input');
+var sInp = document.querySelector('.drawer-search-input');  // typing a wallpaper code + Enter still works here
 if(sInp) {
     sInp.addEventListener('keydown', function(e) {
         if(e.key === 'Enter') {
@@ -1723,30 +1719,12 @@ if(sInp) {
             if(wallpaperRegistry[q]) {
                 setWallpaper(q, true);
                 this.value = "";
+                if (typeof filterDrawer === 'function') filterDrawer('');
                 this.blur();
             }
         }
     });
 }
-
-function toggleStartMenu() {
-    let sm = document.getElementById('start-menu');
-    if(sm.classList.contains('open')) {
-        sm.classList.remove('open');
-        setTimeout(function(){ sm.style.display='none'; }, 300);
-    } else {
-        sm.style.display = 'flex';
-        setTimeout(function(){ sm.classList.add('open'); }, 10);
-    }
-}
-
-document.addEventListener('click', function(e) {
-    let sm = document.getElementById('start-menu');
-    if(sm && !sm.contains(e.target) && !e.target.closest('.dock-item')) {
-        sm.classList.remove('open');
-        setTimeout(function(){ sm.style.display='none'; }, 300);
-    }
-});
 
 var cvsSnow = document.getElementById('snow-fx');
 if(cvsSnow) {

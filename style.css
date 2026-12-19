@@ -1460,3 +1460,22 @@ html:not(.cc-on) #cc-canvas { display: none; }
 
 .cc-clone { position: fixed; left: 0; top: 0; pointer-events: none; z-index: 2147483647; transition: none !important; }
 html.cc-trail-color #cc-canvas { mix-blend-mode: normal !important; }
+
+/* ---- Minimal taskbar: a slim floating pill, just your pinned apps and an All Apps button ---- */
+#dock-container, #dock-container.tb-glass, #dock-container.tb-legacy {
+    height: 58px; padding: 0 12px; gap: 6px; bottom: 14px;
+    border-radius: 999px;
+}
+#dock-container { border-color: rgba(255,255,255,0.10); box-shadow: 0 10px 34px rgba(0,0,0,0.35), inset 0 1px 0 rgba(255,255,255,0.14); }
+#dock-container .dock-item { width: 42px; height: 42px; border-radius: 50%; background: transparent; }
+#dock-container .dock-item img { width: 30px; height: 30px; border-radius: 9px; }
+#dock-container .dock-item:hover { background: rgba(255,255,255,0.10); }
+#dock-container .dock-sep { width: 1px; height: 22px; margin: 0 4px; background: rgba(255,255,255,0.16); border-radius: 1px; }
+#dock-container .dock-apps { color: rgba(255,255,255,0.78); }
+#dock-container .dock-apps svg { opacity: .85; transition: opacity .2s, transform .25s var(--ease, ease); }
+#dock-container .dock-apps:hover svg { opacity: 1; transform: rotate(90deg); }
+#dock-container .dock-item.is-open::after, #dock-container .dock-item.is-active::after { bottom: -2px; }
+html[data-theme="light"] #dock-container { border-color: rgba(0,0,0,0.10); box-shadow: 0 10px 30px rgba(0,0,0,0.14), inset 0 1px 0 rgba(255,255,255,0.7); }
+html[data-theme="light"] #dock-container .dock-apps { color: rgba(20,20,26,0.75); }
+html[data-theme="light"] #dock-container .dock-item:hover { background: rgba(0,0,0,0.07); }
+html[data-theme="light"] #dock-container .dock-sep { background: rgba(0,0,0,0.18); }
