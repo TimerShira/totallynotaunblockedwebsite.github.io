@@ -25,7 +25,7 @@
         ring2:     ['<circle cx="12" cy="12" r="8"/>', L, 0.5, 0.5, 0.9]
     };
     var HANDS = { arrow: 1, arrowdark: 1 };
-    var shape, curShape = '', isHand = false;
+    var shape, curShape = '', isHand = false, shapeOff = { x: 0, y: 0 };
     function setShape(name, hand) {
         var key = name + (hand ? ':h' : '');
         if (key === curShape || !shape) return;
@@ -36,6 +36,7 @@
         var s = parseFloat(getComputedStyle(root).getPropertyValue('--cc-size')) || 30;
         var px = s * d[4];
         shape.style.width = px + 'px'; shape.style.height = px + 'px';
+        shapeOff = { x: (0.5 - hx) * px, y: (0.5 - hy) * px };
         shape.style.marginLeft = (-hx * px) + 'px'; shape.style.marginTop = (-hy * px) + 'px';
     }
     function cfg() { return window.sysConfig || {}; }
@@ -91,11 +92,11 @@
         root.classList.add('cc-style-' + st);
         root.classList.toggle('cc-shape', !!SHAPES[st]);
         curShape = '';
-        if (on && SHAPES[st]) setShape(st, false);
         var col = colorOf(c.cursorColor);
         root.classList.toggle('cc-has-color', !!col);
         if (col) root.style.setProperty('--cc-color', col); else root.style.removeProperty('--cc-color');
         root.style.setProperty('--cc-size', (c.cursorSize || 30) + 'px');
+        if (on && SHAPES[st]) setShape(st, false);
         root.dataset.ccTrail = trailMode();
         if (on && trailMode() !== 'off' && trailMode() !== 'clones') ensureCanvas();
         if (on && !running) { running = true; raf = requestAnimationFrame(loop); }
@@ -218,6 +219,13 @@
     function loop() {
         if (!running) return;
         if (lastEvt && performance.now() - lastEvt > 45) checkStall();
+        if (!root.classList.contains('cc-hidden') && trailMode() !== 'off') {
+            // trail follows the visible CENTER of whatever cursor is showing
+            var cx0 = mx, cy0 = my, stl = cfg().cursorStyle || 'dotring';
+            if (SHAPES[stl]) { cx0 += shapeOff.x; cy0 += shapeOff.y; }
+            else if (stl === 'ring' || stl === 'glow') { cx0 = rx; cy0 = ry; }
+            addTrailPoint(cx0, cy0);
+        }
         if (cv) drawTrail(performance.now());
         var s = cfg().cursorSmooth; if (s === undefined) s = 45;
         var k = 1 - Math.min(0.95, s / 100);       // lerp factor
@@ -250,7 +258,6 @@
         var st = cfg().cursorStyle || 'dotring';
         if (HANDS[st]) setShape(st, clk);
         else if (SHAPES[st] && shape) shape.classList.toggle('cc-grow', clk);
-        if (!hide && !root.classList.contains('cc-hidden')) addTrailPoint(mx, my);
     }
     document.addEventListener('pointermove', onMove, true);
     document.addEventListener('mousemove', onMove, true);
