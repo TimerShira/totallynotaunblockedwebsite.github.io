@@ -75,7 +75,7 @@
         return !!(el && el.closest && el.closest('button, a, select, label, [role="button"], .dock-item, .drawer-item, .desktop-icon, .app-icon, .widget.card, .setting-card, .switch, input[type=range], input[type=checkbox], input[type=color], .win-btn, .win-header button'));
     }
     // ---- same-origin app iframes (Settings etc.): forward their mouse events and hide the native cursor inside too ----
-    var IF_CSS = 'html.cc-on,html.cc-on *{cursor:none!important}html.cc-on input:not([type=range]):not([type=checkbox]):not([type=color]):not([type=button]):not([type=radio]),html.cc-on textarea{cursor:text!important}';
+    var IF_CSS = 'html.cc-on:not(.cc-hidden),html.cc-on:not(.cc-hidden) *{cursor:none!important}html.cc-on input:not([type=range]):not([type=checkbox]):not([type=color]):not([type=button]):not([type=radio]),html.cc-on textarea{cursor:text!important}';
     var attached = [];
     var ZERO = function () { return { x: 0, y: 0 }; };
     function attach(ifr, parentOff) {
@@ -106,6 +106,11 @@
     }
     function isSameFrame(el) { return !!(el && el.getAttribute && el.getAttribute('data-cc-same')); }
 
+    function setHidden(v) {
+        if (root.classList.contains('cc-hidden') === v) return;
+        root.classList.toggle('cc-hidden', v);
+        attached.forEach(function (d) { try { d.documentElement.classList.toggle('cc-hidden', v); } catch (e) {} });
+    }
     function colorOf(c) { return c || ''; }
 
     var last = {};
@@ -174,7 +179,7 @@
         if (!dx && !dy) return;
         if (mode === 'dots' || mode === 'bubbles') { if (dx * dx + dy * dy < 49) return; }
         lastPt = { x: x, y: y };
-        pts.push({ x: x, y: y, t: now });
+        pts.push({ x: x, y: y, t: now }); cvDirty = true;
         if (mode === 'sparkle' || mode === 'bubbles') {
             for (var i = 0; i < (mode === 'sparkle' ? 2 : 1); i++)
                 parts.push({ x: x, y: y, vx: (Math.random() - .5) * 1.6, vy: (mode === 'bubbles' ? -0.5 - Math.random() : (Math.random() - .5) * 1.6), r: 2 + Math.random() * (mode === 'bubbles' ? 7 : 4), t: now, h: Math.random() * 360 });
@@ -190,7 +195,7 @@
             var el = s[0]; if (!el) return;
             var cl = el.cloneNode(true); cl.removeAttribute('popover'); cl.classList.remove('cc-top'); cl.classList.add('cc-clone');
             cl.classList.remove('cc-grow', 'cc-down');
-            cl.style.transform = 'translate(' + s[1] + 'px,' + s[2] + 'px)';
+            cl.style.transform = 'none'; cl.style.translate = s[1] + 'px ' + s[2] + 'px';
             cl.style.animationDuration = life + 'ms';
             cl.style.scale = String(Math.max(0.2, (cfg().cursorTrailSize || 50) / 50));
             if (cfg().cursorTrailColor) { cl.style.setProperty('--cc-color', cfg().cursorTrailColor); cl.style.setProperty('--cc-blend', 'normal'); }
@@ -201,7 +206,7 @@
     function drawTrail(now) {
         var mode = trailMode();
         if (!cv) return;
-        if (mode === 'off' || mode === 'clones') { if (pts.length || parts.length) { pts = []; parts = []; } cx2.clearRect(0, 0, cv.width, cv.height); return; }
+        if (mode === 'off' || mode === 'clones') { pts = []; parts = []; cx2.clearRect(0, 0, cv.width, cv.height); return; }
         var life = trailLife();
         while (pts.length && now - pts[0].t > life) pts.shift();
         parts = parts.filter(function (p) { return now - p.t < life; });
@@ -249,9 +254,11 @@
         var len = Math.sqrt(vx * vx + vy * vy), ux = vx / len, uy = vy / len;
         for (var d = 4; d <= 36; d += 8) {
             var el = document.elementFromPoint(mx + ux * d, my + uy * d);
-            if (el && el.tagName === 'IFRAME' && !isSameFrame(el)) { root.classList.add('cc-hidden'); vx = vy = 0; return; }
+            if (el && el.tagName === 'IFRAME' && !isSameFrame(el)) { setHidden(true); vx = vy = 0; return; }
         }
+        vx = vy = 0;
     }
+    var pmx = NaN, pmy = NaN, prx = NaN, pry = NaN, cvDirty = false;
     function loop() {
         if (!running) return;
         if (lastEvt && performance.now() - lastEvt > 45) checkStall();
@@ -262,24 +269,31 @@
             else if (stl === 'ring' || stl === 'glow') { cx0 = rx; cy0 = ry; }
             addTrailPoint(cx0, cy0);
         }
-        if (cv) drawTrail(performance.now());
+        if (cv && (pts.length || parts.length || cvDirty)) { drawTrail(performance.now()); cvDirty = !!(pts.length || parts.length); }
         var s = cfg().cursorSmooth; if (s === undefined) s = 45;
         var k = 1 - Math.min(0.95, s / 100);       // lerp factor
         rx += (mx - rx) * k; ry += (my - ry) * k;
-        if (dot) dot.style.transform = 'translate(' + mx + 'px,' + my + 'px)';
-        if (shape) shape.style.transform = 'translate(' + mx + 'px,' + my + 'px)';
-        if (ring) ring.style.transform = 'translate(' + rx + 'px,' + ry + 'px)';
+        if (Math.abs(rx - mx) < 0.05 && Math.abs(ry - my) < 0.05) { rx = mx; ry = my; }
+        if (mx !== pmx || my !== pmy) {
+            pmx = mx; pmy = my;
+            var t1 = 'translate(' + mx + 'px,' + my + 'px)';
+            if (dot) dot.style.transform = t1;
+            if (shape) shape.style.transform = t1;
+        }
+        if (rx !== prx || ry !== pry) { prx = rx; pry = ry; if (ring) ring.style.transform = 'translate(' + rx + 'px,' + ry + 'px)'; }
         raf = requestAnimationFrame(loop);
     }
 
     function spawn(cls, x, y, life) {
         var e = document.createElement('div'); e.className = cls;
-        e.style.transform = 'translate(' + x + 'px,' + y + 'px)';
+        e.style.translate = x + 'px ' + y + 'px';
         document.body.appendChild(e);
         setTimeout(function () { e.remove(); }, life);
     }
 
+    var lastT = null, lastHide = false, lastClk = false;
     function onMove(e) {
+        if (!e.fromFrame && e.clientX === mx && e.clientY === my && e.target === lastT) return;
         var now0 = performance.now();
         if (!e.fromFrame) { vx = e.clientX - mx; vy = e.clientY - my; }
         else { vx = vy = 0; }
@@ -287,9 +301,10 @@
         if (!root.classList.contains('cc-on')) return;
         if (rx < -50) { rx = mx; ry = my; }
         var t = e.target;
-        var hide = isField(t) || (t && t.tagName === 'IFRAME' && !isSameFrame(t));
-        root.classList.toggle('cc-hidden', hide);
-        var clk = !hide && cfg().cursorHover !== false && isClickable(t);
+        if (t !== lastT) { lastT = t; lastHide = isField(t) || (t && t.tagName === 'IFRAME' && !isSameFrame(t)); lastClk = !lastHide && isClickable(t); }
+        var hide = lastHide;
+        setHidden(hide);
+        var clk = !hide && cfg().cursorHover !== false && lastClk;
         if (ring) ring.classList.toggle('cc-grow', clk);
         var st = cfg().cursorStyle || 'dotring';
         if (HANDS[st]) setShape(st, clk);
@@ -302,10 +317,10 @@
     // pointer moved into an iframe (no events reach us there) or out of the page: hide instead of freezing
     document.addEventListener('mouseout', function (e) {
         var r = e.relatedTarget;
-        if (!r || (r.tagName === 'IFRAME' && !isSameFrame(r))) root.classList.add('cc-hidden');
+        if (!r || (r.tagName === 'IFRAME' && !isSameFrame(r))) setHidden(true);
     }, true);
-    document.addEventListener('mouseover', function (e) { if (e.target.tagName !== 'IFRAME' || isSameFrame(e.target)) root.classList.remove('cc-hidden'); }, true);
-    window.addEventListener('blur', function () { if (document.activeElement && document.activeElement.tagName === 'IFRAME') root.classList.add('cc-hidden'); });
+    document.addEventListener('mouseover', function (e) { if (e.target.tagName !== 'IFRAME' || isSameFrame(e.target)) setHidden(false); }, true);
+    window.addEventListener('blur', function () { if (document.activeElement && document.activeElement.tagName === 'IFRAME') setHidden(true); });
     function onDown(e) {
         if (!root.classList.contains('cc-on')) return;
         onMove(e);
@@ -317,8 +332,8 @@
     function onUp() { if (ring) ring.classList.remove('cc-down'); if (shape) shape.classList.remove('cc-down'); }
     document.addEventListener('mouseup', onUp, true);
     document.addEventListener('dragend', function () { if (ring) ring.classList.remove('cc-down'); }, true);
-    document.documentElement.addEventListener('mouseleave', function () { root.classList.add('cc-hidden'); });
-    document.documentElement.addEventListener('mouseenter', function () { root.classList.remove('cc-hidden'); });
+    document.documentElement.addEventListener('mouseleave', function () { setHidden(true); });
+    document.documentElement.addEventListener('mouseenter', function () { setHidden(false); });
 
     document.addEventListener('load', function (e) { if (e.target && e.target.tagName === 'IFRAME') setTimeout(scanFrames, 0); }, true);
     setInterval(scanFrames, 800);

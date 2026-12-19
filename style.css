@@ -1418,8 +1418,8 @@ html[data-theme="light"].ui-legacy .widget.wg-bg-glass { background: rgba(244,24
 #cc-dot, #cc-ring, .cc-trail, .cc-ripple { position: fixed; left: 0; top: 0; pointer-events: none; z-index: 2147483647; border-radius: 50%; opacity: 0; will-change: transform; }
 html.cc-on #cc-dot, html.cc-on #cc-ring { opacity: 1; }
 html.cc-on.cc-hidden #cc-dot, html.cc-on.cc-hidden #cc-ring { opacity: 0; }
-#cc-dot { width: 8px; height: 8px; margin: -4px 0 0 -4px; background: var(--cc-color, #fff); mix-blend-mode: var(--cc-blend, difference); transition: opacity .15s; }
-#cc-ring { width: var(--cc-size, 30px); height: var(--cc-size, 30px); margin: calc(var(--cc-size, 30px) / -2) 0 0 calc(var(--cc-size, 30px) / -2); border: 2px solid var(--cc-color, #fff); mix-blend-mode: var(--cc-blend, difference); transition: opacity .15s, width .18s var(--ease, ease), height .18s var(--ease, ease), margin .18s var(--ease, ease), background .18s; }
+#cc-dot { width: 8px; height: 8px; margin: -4px 0 0 -4px; background: var(--cc-color, #fff); mix-blend-mode: var(--cc-blend, normal); transition: opacity .15s; }
+#cc-ring { width: var(--cc-size, 30px); height: var(--cc-size, 30px); margin: calc(var(--cc-size, 30px) / -2) 0 0 calc(var(--cc-size, 30px) / -2); border: 2px solid var(--cc-color, #fff); mix-blend-mode: var(--cc-blend, normal); transition: opacity .15s, width .18s var(--ease, ease), height .18s var(--ease, ease), margin .18s var(--ease, ease), background .18s; }
 #cc-ring.cc-grow { width: calc(var(--cc-size, 30px) * 1.55); height: calc(var(--cc-size, 30px) * 1.55); margin: calc(var(--cc-size, 30px) * -0.775) 0 0 calc(var(--cc-size, 30px) * -0.775); background: color-mix(in srgb, var(--cc-color, #fff) 18%, transparent); }
 #cc-ring.cc-down { width: calc(var(--cc-size, 30px) * 0.7); height: calc(var(--cc-size, 30px) * 0.7); margin: calc(var(--cc-size, 30px) * -0.35) 0 0 calc(var(--cc-size, 30px) * -0.35); }
 html.cc-style-dot #cc-ring, html.cc-style-ring #cc-dot { display: none; }
@@ -1429,11 +1429,11 @@ html.cc-style-glow #cc-ring { border: 0; background: radial-gradient(circle, var
 html.cc-style-glow.cc-hidden #cc-ring { opacity: 0; }
 html.cc-has-color #cc-dot, html.cc-has-color #cc-ring { --cc-blend: normal; }
 html.cc-has-color #cc-dot, html.cc-has-color #cc-ring:not(.cc-glowring) { box-shadow: 0 0 0 1px rgba(0,0,0,.35), 0 0 12px color-mix(in srgb, var(--cc-color) 55%, transparent); }
-.cc-trail { width: 8px; height: 8px; margin: -4px 0 0 -4px; background: var(--cc-color, #fff); mix-blend-mode: var(--cc-blend, difference); animation: cc-fade .5s ease-out forwards; }
+.cc-trail { width: 8px; height: 8px; margin: -4px 0 0 -4px; background: var(--cc-color, #fff); mix-blend-mode: var(--cc-blend, normal); animation: cc-fade .5s ease-out forwards; }
 @keyframes cc-fade { from { opacity: .6; scale: 1; } to { opacity: 0; scale: .2; } }
-.cc-ripple { width: 10px; height: 10px; margin: -5px 0 0 -5px; border: 2px solid var(--cc-color, #fff); mix-blend-mode: var(--cc-blend, difference); animation: cc-rip .5s ease-out forwards; }
+.cc-ripple { width: 10px; height: 10px; margin: -5px 0 0 -5px; border: 2px solid var(--cc-color, #fff); mix-blend-mode: var(--cc-blend, normal); animation: cc-rip .5s ease-out forwards; }
 @keyframes cc-rip { from { opacity: .9; scale: 1; } to { opacity: 0; scale: 5; } }
-html.cc-on, html.cc-on * { cursor: none !important; }
+html.cc-on:not(.cc-hidden), html.cc-on:not(.cc-hidden) * { cursor: none !important; }
 html.cc-on input[type="text"], html.cc-on input[type="password"], html.cc-on input[type="search"], html.cc-on input:not([type]), html.cc-on textarea, html.cc-on [contenteditable="true"] { cursor: text !important; }
 html.cc-on [class*="win-resize-n"], html.cc-on [class*="win-resize-s"], html.cc-on [class*="win-resize-e"], html.cc-on [class*="win-resize-w"] { cursor: revert !important; }
 html.cc-on .win-resize-n, html.cc-on .win-resize-s { cursor: ns-resize !important; }
@@ -1452,7 +1452,7 @@ html.cc-shape #cc-dot, html.cc-shape #cc-ring { display: none !important; }
 #cc-shape.cc-down svg { transform: scale(.82); }
 
 /* trails */
-#cc-canvas { position: fixed; left: 0; top: 0; width: 100vw; height: 100vh; pointer-events: none; z-index: 2147483646; mix-blend-mode: difference; }
+#cc-canvas { position: fixed; left: 0; top: 0; width: 100vw; height: 100vh; pointer-events: none; z-index: 2147483646; }
 html.cc-has-color #cc-canvas, html[data-cc-trail="rainbow"] #cc-canvas, html[data-cc-trail="sparkle"]:not(.cc-has-color) #cc-canvas { mix-blend-mode: normal; }
 html:not(.cc-on) #cc-canvas { display: none; }
 .cc-clone { opacity: .6; animation: cc-clonefade .5s ease-out forwards; }
@@ -1481,7 +1481,7 @@ html[data-theme="light"] #dock-container .dock-item:hover { background: rgba(0,0
 html[data-theme="light"] #dock-container .dock-sep { background: rgba(0,0,0,0.18); }
 
 /* long taskbar: stretches the pill (Settings > Taskbar Length) and spreads the icons evenly */
-html.dock-long #dock-container { min-width: min(var(--dock-len, 0px), calc(100vw - 24px)); justify-content: space-evenly; padding: 0 22px; }
+html.dock-long #dock-container { min-width: min(var(--dock-len, 0px), calc(100vw - 24px)); justify-content: center; }
 
 /* cursor layers live in the top layer (popover): neutralise the popover default look */
 .cc-top { border: 0; padding: 0; background: transparent; overflow: visible; color: inherit; inset: auto; max-width: none; max-height: none; }
@@ -1529,3 +1529,40 @@ html.cc-style-glow #cc-ring.cc-top { border: 0; background: radial-gradient(circ
 .lock-hint i { display: none; }
 #lock-screen.active .lock-hint { animation: hint-in 1s ease forwards 1.2s; }
 @keyframes hint-in { to { opacity: 1; } }
+
+/* ---- readable type for the code gate, Enter TRRN and lock screen ---- */
+:root { --font-screen: 'Space Grotesk', 'Rajdhani', 'Segoe UI', system-ui, sans-serif; }
+.gate-title, .gate-sub, #access-input, #access-msg, .boot-logo, #boot-content .boot-sub, #boot-btn, .boot__hint, .l-day, .l-date, .l-time, .lock-hint { font-family: var(--font-screen); }
+.gate-title { font-size: clamp(2rem, 5.5vw, 2.8rem); letter-spacing: .3em; margin: 0 0 16px; text-indent: .3em; font-weight: 700; }
+.gate-sub { font-size: clamp(.85rem, 2.2vw, 1rem); letter-spacing: .14em; color: rgba(255,255,255,.7); margin: 0 auto 48px; line-height: 1.7; max-width: 24em; }
+#access-gate { width: min(460px, 90vw); }
+#access-input { font-size: 22px; padding: 12px 4px; letter-spacing: .4em; text-indent: .4em; }
+#access-input::placeholder { font-size: 15px; color: rgba(255,255,255,.4); letter-spacing: .25em; }
+#access-msg { font-size: 1.1rem; color: rgba(255,255,255,.82); }
+.boot-logo { font-size: clamp(2.2rem, 6.5vw, 3.6rem); letter-spacing: .22em; text-indent: .22em; margin: 0 0 14px; font-weight: 700; text-align: center; }
+#boot-content .boot-sub { font-size: clamp(.85rem, 2.2vw, 1rem); letter-spacing: .22em; text-indent: .22em; color: rgba(255,255,255,.65); margin: 0 0 44px; font-weight: 500; }
+#boot-btn { font-size: 1rem; letter-spacing: .24em; text-indent: .24em; padding: 14px 40px; font-weight: 700; border-color: rgba(255,255,255,.6); }
+.boot__hint { font-size: .85rem; letter-spacing: .14em; color: rgba(255,255,255,.6); margin-top: 26px; }
+.l-day { font-size: clamp(2.6rem, 9vw, 5.6rem); letter-spacing: .12em; text-indent: .12em; font-weight: 700; }
+.l-date { font-size: 1.15rem; letter-spacing: .26em; font-weight: 500; color: rgba(255,255,255,.92); }
+.l-time { font-size: 1.05rem; letter-spacing: .22em; font-weight: 500; color: rgba(255,255,255,.82); }
+.lock-hint { font-size: .85rem; letter-spacing: .22em; color: rgba(255,255,255,.7); }
+
+/* All Apps: search stays put, the app grid scrolls */
+#app-drawer.open { display: flex; flex-direction: column; }
+#app-drawer .drawer-search-wrap { flex: 0 0 auto; width: 100%; }
+#app-drawer .drawer-grid { flex: 1 1 auto; min-height: 0; width: 100%; overflow-y: auto; overflow-x: hidden; align-content: start; padding: 14px 20px 60px; overscroll-behavior: contain;
+    scrollbar-width: thin; scrollbar-color: rgba(255,255,255,.28) transparent;
+    -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 14px, #000 calc(100% - 36px), transparent 100%); mask-image: linear-gradient(to bottom, transparent 0, #000 14px, #000 calc(100% - 36px), transparent 100%); }
+#app-drawer .drawer-grid::-webkit-scrollbar { width: 8px; }
+#app-drawer .drawer-grid::-webkit-scrollbar-thumb { background: rgba(255,255,255,.25); border-radius: 8px; }
+html[data-theme="light"] #app-drawer .drawer-grid { scrollbar-color: rgba(0,0,0,.3) transparent; }
+
+/* cheaper cursor: no blend modes (they force the GPU to re-read the page behind), a thin dark outline keeps it visible on light areas */
+#cc-dot { box-shadow: 0 0 0 1px rgba(0,0,0,.55); }
+#cc-ring { box-shadow: 0 0 0 1px rgba(0,0,0,.4), inset 0 0 0 1px rgba(0,0,0,.3); }
+.cc-ripple { box-shadow: 0 0 0 1px rgba(0,0,0,.35); }
+/* while dragging / resizing, drop the live blur so windows follow the mouse smoothly */
+html.dragging-lite .window, html.dragging-lite .win-header, html.dragging-lite #dock-container, html.dragging-lite .widget, html.dragging-lite #hud-top { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+
+#app-drawer { flex-direction: column; }

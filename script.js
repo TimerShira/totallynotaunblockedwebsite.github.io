@@ -85,7 +85,7 @@ if(sysConfig.cursorClick === undefined) sysConfig.cursorClick = true;
 applyFpsVisibility();
 if(['shiny','glass','legacy'].indexOf(sysConfig.taskbarStyle) < 0) sysConfig.taskbarStyle = 'shiny';
 function applyDockLen() {
-    var v = sysConfig.dockLen; if(v === undefined) v = 40;
+    var v = sysConfig.dockLen; if(v === undefined) v = 0;
     var dk = document.getElementById('dock-container');
     if(dk) dk.style.setProperty('--dock-len', v + 'vw');
     document.documentElement.classList.toggle('dock-long', v > 0);
@@ -345,16 +345,26 @@ document.addEventListener("DOMContentLoaded", function() {
     // Grids (All Apps, desktop): only the icon itself grows, so layout and drag/folder code are untouched.
     var GRID_MAX = 1.18, GRID_RANGE = 100;
     function gridMove(box, itemSel, iconSel, e) {
-        box.querySelectorAll(itemSel).forEach(function(it) {
-            var icon = it.querySelector(iconSel);
-            if(!icon) return;
+        // read every box first, then write, so the browser lays out once instead of once per icon
+        var jobs = [], list = box.querySelectorAll(itemSel);
+        for(var i = 0; i < list.length; i++) {
+            var it = list[i], icon = it.querySelector(iconSel);
+            if(!icon) continue;
             var r = it.getBoundingClientRect();   // the item box is not scaled, only its icon is
-            var d = Math.hypot(e.clientX - (r.left + r.width / 2), e.clientY - (r.top + r.height / 2));
-            var ki = 1 + (GRID_MAX - 1) * bump(Math.max(0, 1 - d / GRID_RANGE));
-            icon.style.transform = ki > 1.005 ? 'scale(' + ki.toFixed(3) + ')' : '';
-            icon.style.position = ki > 1.005 ? 'relative' : '';
-            icon.style.zIndex = ki > 1.005 ? Math.round(ki * 10) : '';
+            if(r.width === 0) continue;
+            jobs.push([icon, Math.hypot(e.clientX - (r.left + r.width / 2), e.clientY - (r.top + r.height / 2))]);
+        }
+        jobs.forEach(function(j) {
+            var icon = j[0], ki = 1 + (GRID_MAX - 1) * bump(Math.max(0, 1 - j[1] / GRID_RANGE));
+            var on = ki > 1.005;
+            icon.style.transform = on ? 'scale(' + ki.toFixed(3) + ')' : '';
+            icon.style.position = on ? 'relative' : '';
+            icon.style.zIndex = on ? Math.round(ki * 10) : '';
         });
+    }
+    function rafThrottle(fn) {
+        var pending = null, id = 0;
+        return function(e) { pending = e; if(!id) id = requestAnimationFrame(function() { id = 0; fn(pending); }); };
     }
     function gridReset(box, itemSel, iconSel) {
         box.querySelectorAll(itemSel + ' ' + iconSel).forEach(function(i) { i.style.transform = ''; i.style.position = ''; i.style.zIndex = ''; });
@@ -362,25 +372,27 @@ document.addEventListener("DOMContentLoaded", function() {
     document.addEventListener('DOMContentLoaded', function() {
         var dock = document.getElementById('dock-container');
         if(dock) {
-            dock.addEventListener('mousemove', function(e) { dockMove(dock, e); });
+            var dm = rafThrottle(function(e) { dockMove(dock, e); });
+            dock.addEventListener('mousemove', dm);
             dock.addEventListener('mouseleave', function() { dockReset(dock); });
         }
         var drawer = document.getElementById('app-drawer');
         if(drawer) {
-            drawer.addEventListener('mousemove', function(e) { gridMove(drawer, '.drawer-item', 'img', e); });
+            drawer.addEventListener('mousemove', rafThrottle(function(e) { gridMove(drawer, '.drawer-item', 'img', e); }));
             drawer.addEventListener('mouseleave', function() { gridReset(drawer, '.drawer-item', 'img'); });
         }
         var fv = document.getElementById('folder-view');
         if(fv) {
-            fv.addEventListener('mousemove', function(e) { gridMove(fv, '.drawer-item', 'img', e); });
+            fv.addEventListener('mousemove', rafThrottle(function(e) { gridMove(fv, '.drawer-item', 'img', e); }));
             fv.addEventListener('mouseleave', function() { gridReset(fv, '.drawer-item', 'img'); });
         }
         var desk = document.getElementById('desktop-area');
         if(desk) {
             var DI = '.desktop-app:not(.expanded-folder)', DS = '.d-icon, .d-folder-grid';
+            var dsk = rafThrottle(function(e) { gridMove(desk, DI, '.d-icon, .d-folder-grid', e); });
             desk.addEventListener('mousemove', function(e) {
                 if(e.buttons) return;   // not while dragging an icon
-                gridMove(desk, DI, '.d-icon, .d-folder-grid', e);
+                dsk(e);
             });
             desk.addEventListener('mouseleave', function() { gridReset(desk, DI, DS); });
         }
@@ -388,7 +400,29 @@ document.addEventListener("DOMContentLoaded", function() {
 })();
 
 // Dots under dock icons: bright = focused app, normal = open, small = minimized.
+function syncRunningApps() {
+    var dk = document.getElementById('dock-container'); if(!dk) return;
+    var open = {};
+    document.querySelectorAll('#windows-layer .window').forEach(function(w) {
+        if(w.id && w.id.indexOf('win-') === 0) open[w.id.slice(4)] = 1;
+    });
+    // remove entries whose app closed
+    dk.querySelectorAll('.dock-running').forEach(function(it) { if(!open[it.dataset.id]) it.remove(); });
+    for(var id in open) {
+        if(!APPS[id] || APPS[id].pinned || APPS[id].internal && id === 'settings') continue;
+        if(dk.querySelector('.dock-item[data-id="' + id + '"]')) continue;
+        var el = document.createElement('div');
+        el.className = 'dock-item dock-running';
+        el.dataset.id = id;
+        el.title = APPS[id].title;
+        el.setAttribute('onclick', "toggleApp('" + id + "')");
+        el.setAttribute('oncontextmenu', "openDockCtx(event, '" + id + "')");
+        el.innerHTML = '<img src="' + APPS[id].icon + '">';
+        dk.appendChild(el);
+    }
+}
 function syncDockDots() {
+    syncRunningApps();
     document.querySelectorAll('#dock-container .dock-item[data-id]').forEach(function(it) {
         var w = document.getElementById('win-' + it.dataset.id);
         it.classList.toggle('is-open', !!w);
@@ -756,11 +790,12 @@ function filterDrawer(val) {
 
 function toggleAppDrawer() {
     let d = document.getElementById('app-drawer');
+    clearTimeout(d._hideT);
     if(d.classList.contains('open')) {
         d.classList.remove('open');
-        setTimeout(function(){ d.style.display='none'; }, 300);
+        d._hideT = setTimeout(function(){ d.style.display='none'; }, 300);
     } else {
-        d.style.display = 'block';
+        d.style.display = 'flex';
         setTimeout(function(){ d.classList.add('open'); }, 10);
     }
 }
@@ -902,7 +937,7 @@ function openWindow(id) {
                         </select>
                     </div>
                     <div class="setting-card">
-                        <div class="setting-text"><b>Taskbar Length</b><small>Left: tight around your apps. Right: a long bar</small></div>
+                        <div class="setting-text"><b>Taskbar Length</b><small>Left: fits your apps. Right: a longer bar</small></div>
                         <input type="range" id="dock-len" min="0" max="90" step="1" oninput="window.parent.updateSysSetting('dockLen',+this.value)">
                     </div>
                     <div class="setting-card">
@@ -1018,7 +1053,7 @@ function openWindow(id) {
                         var prefs = window.parent.sysConfig;
                         document.getElementById('chk-bg').checked = prefs.optBg;
                         document.getElementById('tb-select').value = prefs.taskbarStyle;
-                        document.getElementById('dock-len').value = prefs.dockLen === undefined ? 40 : prefs.dockLen;
+                        document.getElementById('dock-len').value = prefs.dockLen === undefined ? 0 : prefs.dockLen;
                         document.getElementById('theme-select').value = prefs.theme;
                         try { document.documentElement.setAttribute('data-theme', window.parent.document.documentElement.getAttribute('data-theme')); } catch(e) {}
                         document.getElementById('chk-fps').checked = prefs.showFps;
@@ -1628,7 +1663,7 @@ if(wpImportInput) {
     });
 }
 
-function setWallpaper(k, noti=false) {
+function setWallpaper(k, noti=false, quiet=false) {
     let d = wallpaperRegistry[k];
     if(!d) return;
     
@@ -1652,7 +1687,7 @@ function setWallpaper(k, noti=false) {
     }
     
     updateWallpaperLoop();
-    openWallpaperMenu();
+    if(!quiet) openWallpaperMenu();
 }
 
 function openWallpaperMenu() {
@@ -1739,13 +1774,14 @@ if(sInp) {
         let key = findWallpaperCode(this.value);
         if(!key) return;
         let d = wallpaperRegistry[key];
+        if(!d.locked) return;   // only secret codes; plain names like "green" just search apps
         let wasLocked = d.locked && !unlockedWallpapers.includes(d.id);
         this.value = "";
         filterDrawer('');
         this.blur();
         let dr = document.getElementById('app-drawer');
         if(dr && dr.classList.contains('open')) toggleAppDrawer();
-        setWallpaper(key, true);
+        setWallpaper(key, true, true);
         showNotification(wasLocked ? 'Code accepted' : 'Wallpaper set', d.name + (wasLocked ? ' unlocked.' : ' applied.'));
     });
 }
@@ -2046,3 +2082,16 @@ function chkFps() {
     requestAnimationFrame(chkFps);
 }
 requestAnimationFrame(chkFps);
+
+
+// Lag helper: turn the live blur off while a window or widget is being dragged or resized.
+(function() {
+    var root = document.documentElement;
+    document.addEventListener('pointerdown', function(e) {
+        if(e.target && e.target.closest && e.target.closest('.win-header, [class*="win-resize"], .widget, #split-divider')) root.classList.add('dragging-lite');
+    }, true);
+    function off() { root.classList.remove('dragging-lite'); }
+    document.addEventListener('pointerup', off, true);
+    document.addEventListener('pointercancel', off, true);
+    window.addEventListener('blur', off);
+})();
