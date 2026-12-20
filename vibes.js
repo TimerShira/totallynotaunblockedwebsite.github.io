@@ -1,4 +1,4 @@
-/* Ambient effects (snow, rain, fireflies, dust), click sounds, wallpaper parallax and the font style.
+/* Ambient effects (snow, rain, fireflies, dust), wallpaper parallax and the font style.
    Everything is driven by sysConfig keys that start with "vibe" (plus fontStyle). */
 (function () {
     var root = document.documentElement;
@@ -138,42 +138,6 @@
         if (!raf) raf = requestAnimationFrame(frame);
     }
     window.addEventListener('resize', function () { size(); if (curFx) build(); });
-
-    // ---------------- click sounds ----------------
-    var ac, master;
-    function audio() {
-        if (!ac) {
-            try { ac = new (window.AudioContext || window.webkitAudioContext)(); master = ac.createGain(); master.connect(ac.destination); } catch (e) { return null; }
-        }
-        if (ac.state === 'suspended') ac.resume();
-        return ac;
-    }
-    function tone(type, f0, f1, dur, vol, t0) {
-        var o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime + (t0 || 0);
-        o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + dur);
-        g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.004); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-        o.connect(g); g.connect(master); o.start(t); o.stop(t + dur + 0.02);
-    }
-    function noise(dur, vol, hp) {
-        var n = Math.floor(ac.sampleRate * dur), b = ac.createBuffer(1, n, ac.sampleRate), d = b.getChannelData(0);
-        for (var i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / n);
-        var s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain();
-        s.buffer = b; f.type = 'highpass'; f.frequency.value = hp; g.gain.value = vol;
-        s.connect(f); f.connect(g); g.connect(master); s.start();
-    }
-    function clickSound() {
-        var c = cfg(), st = c.vibeClick;
-        if (!st || st === 'off') return;
-        if (!audio()) return;
-        master.gain.value = Math.pow(num(c.vibeClickVol, 40) / 100, 1.6) * 0.8;
-        if (st === 'soft') tone('sine', 620, 300, 0.06, 0.5);
-        else if (st === 'tick') noise(0.025, 0.6, 3500);
-        else if (st === 'pop') tone('sine', 280, 760, 0.07, 0.55);
-        else if (st === 'key') { noise(0.02, 0.35, 1800); tone('triangle', 180, 110, 0.05, 0.4); }
-        else if (st === 'blip') { tone('square', 880, 880, 0.035, 0.18); tone('square', 1320, 1320, 0.04, 0.16, 0.035); }
-    }
-    window.playClickSound = clickSound;
-    document.addEventListener('mousedown', function (e) { if (e.button === 0) clickSound(); }, true);
 
     // ---------------- wallpaper parallax ----------------
     var px = 0, py = 0, tx = 0, ty = 0, pOn = false, pRaf = 0, pAmt = 40;

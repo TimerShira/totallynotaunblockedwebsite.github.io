@@ -115,8 +115,6 @@ if(sysConfig.cursorIdle === undefined) sysConfig.cursorIdle = 0;
 // vibes
 if(sysConfig.vibeFx === undefined) sysConfig.vibeFx = 'snow';
 if(sysConfig.vibeFxAmount === undefined) sysConfig.vibeFxAmount = 40;
-if(sysConfig.vibeClick === undefined) sysConfig.vibeClick = 'off';
-if(sysConfig.vibeClickVol === undefined) sysConfig.vibeClickVol = 40;
 if(sysConfig.vibeParallax === undefined) sysConfig.vibeParallax = false;
 if(sysConfig.vibeParallaxAmt === undefined) sysConfig.vibeParallaxAmt = 40;
 if(!sysConfig.fontStyle) sysConfig.fontStyle = 'default';
@@ -936,6 +934,10 @@ function openWindow(id) {
                         .cur-color-wrap { display: flex; align-items: center; gap: 8px; }
                         .mini-btn { background: rgba(255,255,255,0.12); color: inherit; border: 1px solid var(--hair); border-radius: 8px; padding: 5px 10px; font: inherit; font-weight: 700; cursor: pointer; }
                         .mini-btn:hover { background: rgba(255,255,255,0.25); }
+                        .group { cursor: pointer; user-select: none; display: flex; align-items: center; gap: 8px; }
+                        .group:hover { color: #fff; }
+                        .group .chev { display: inline-block; transition: transform .2s; font-size: 12px; }
+                        .group.folded .chev { transform: rotate(-90deg); }
                         .mini-btn.on { background: #fff; color: #000; }
                         .ed-card { display: block !important; }
                         .ed-body { display: flex; gap: 18px; flex-wrap: wrap; margin-top: 14px; }
@@ -1138,22 +1140,6 @@ function openWindow(id) {
                         <div class="setting-text"><b>Effect Amount</b><small>How much of it there is</small></div>
                         <input type="range" id="vb-amt" min="5" max="100" step="1" oninput="window.parent.updateSysSetting('vibeFxAmount',+this.value)">
                     </div>
-                    <div class="setting-card">
-                        <div class="setting-text"><b>Click Sound</b><small>A little sound when you click</small></div>
-                        <select id="vb-click" onchange="window.parent.updateSysSetting('vibeClick',this.value); if(this.value!=='off') setTimeout(function(){window.parent.playClickSound()},0)">
-                            <option value="off">Off</option>
-                            <option value="soft">Soft</option>
-                            <option value="tick">Tick</option>
-                            <option value="pop">Pop</option>
-                            <option value="key">Keyboard</option>
-                            <option value="blip">Blip</option>
-                        </select>
-                    </div>
-                    <div class="setting-card">
-                        <div class="setting-text"><b>Click Volume</b><small>Keep it low in class</small></div>
-                        <input type="range" id="vb-vol" min="0" max="100" step="1" oninput="window.parent.updateSysSetting('vibeClickVol',+this.value)">
-                    </div>
-                    <div class="setting-card">
                         <div class="setting-text"><b>Wallpaper Parallax</b><small>The wallpaper slowly shifts as you move the mouse</small></div>
                         <label class="switch"><input type="checkbox" id="vb-par" onchange="window.parent.updateSysSetting('vibeParallax',this.checked)"><span class="slider"></span></label>
                     </div>
@@ -1227,8 +1213,6 @@ function openWindow(id) {
                         document.getElementById('cur-idle').value = String(prefs.cursorIdle || 0);
                         document.getElementById('vb-fx').value = prefs.vibeFx;
                         document.getElementById('vb-amt').value = prefs.vibeFxAmount;
-                        document.getElementById('vb-click').value = prefs.vibeClick;
-                        document.getElementById('vb-vol').value = prefs.vibeClickVol;
                         document.getElementById('vb-par').checked = prefs.vibeParallax;
                         document.getElementById('vb-paramt').value = prefs.vibeParallaxAmt;
                         document.getElementById('vb-font').value = prefs.fontStyle;
@@ -1309,6 +1293,25 @@ function openWindow(id) {
                         document.getElementById('chk-redir').checked = prefs.redirectConfirm;
                         document.getElementById('cloak-select').value = prefs.cloak;
                         document.getElementById('panic-input').value = prefs.panicKey;
+                        // ---- collapsible categories ----
+                        (function() {
+                            var saved = {}; try { saved = JSON.parse(localStorage.getItem('cfg_folded') || '{}'); } catch(e) {}
+                            var groups = Array.prototype.slice.call(document.querySelectorAll('.group'));
+                            groups.forEach(function(g) {
+                                var box = document.createElement('div'); box.className = 'group-body';
+                                var n = g.nextSibling;
+                                while (n && !(n.classList && n.classList.contains('group')) && !(n.tagName === 'SCRIPT')) { var nx = n.nextSibling; box.appendChild(n); n = nx; }
+                                g.parentNode.insertBefore(box, g.nextSibling);
+                                var key = g.textContent.trim();
+                                g.innerHTML = '<span class="chev">&#9662;</span> ' + g.textContent;
+                                function set(folded) { g.classList.toggle('folded', folded); box.style.display = folded ? 'none' : ''; }
+                                set(saved[key] === 1);
+                                g.addEventListener('click', function() {
+                                    var f = !g.classList.contains('folded'); set(f);
+                                    saved[key] = f ? 1 : 0; try { localStorage.setItem('cfg_folded', JSON.stringify(saved)); } catch(e) {}
+                                });
+                            });
+                        })();
                     <\/script>
                 </body>
                 </html>`;
