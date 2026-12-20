@@ -90,7 +90,8 @@ var wallpaperRegistry = {
     "whitespace": {id: "whitespace", name: "Whitespace", url: "Videos/whitespace.png", locked: false},
     "city": {id: "city", name: "City", url: "Videos/city.png", locked: false},
     "windowswallpaper": {id: "windowswallpaper", name: "Windows", url: "Videos/windowswallpaper.png", locked: false},
-    "frutiger": {id: "frutiger", name: "Frutiger Aero", url: "Videos/frutiger.png", locked: false}
+    "frutiger": {id: "frutiger", name: "Frutiger Aero", url: "Videos/frutiger.png", locked: false},
+    "artic": {id: "artic", name: "Artic", url: "Videos/artic.png", locked: false}
 };
 
 var sysConfig = JSON.parse(localStorage.getItem('cine_sys_config')) || {};
