@@ -1629,3 +1629,7 @@ html.dragging-lite .window, html.dragging-lite .win-header, html.dragging-lite #
 
 /* cursor: hide when the pointer has been still for a while */
 html.cc-idle #cc-dot, html.cc-idle #cc-ring, html.cc-idle #cc-shape { opacity: 0 !important; transition: opacity .4s; }
+
+/* taskbar: icons slide aside while you drag one to a new spot */
+#dock-container.dock-reordering .dock-item { transition: translate .28s cubic-bezier(.2,.8,.2,1), background .2s !important; transform: none !important; }
+#dock-container.dock-reordering .dock-item:hover { background: transparent; }

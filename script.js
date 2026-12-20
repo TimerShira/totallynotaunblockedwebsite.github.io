@@ -38,11 +38,12 @@ function pinnedInOrder() {
         return ia - ib;
     });
 }
-function moveDockApp(id, x) {
+function moveDockApp(id, x, atOverride) {
     let order = pinnedInOrder().filter(function(k) { return k !== id; });
     let items = Array.prototype.slice.call(document.querySelectorAll('#dock-container .dock-item[data-id]')).filter(function(el) { return el.dataset.id !== id && APPS[el.dataset.id] && APPS[el.dataset.id].pinned; });
     let at = order.length;
-    for(let i = 0; i < items.length; i++) {
+    if(typeof atOverride === 'number') at = Math.min(atOverride, order.length);
+    else for(let i = 0; i < items.length; i++) {
         let r = items[i].getBoundingClientRect();
         if(x < r.left + r.width / 2) { at = order.indexOf(items[i].dataset.id); break; }
     }
@@ -363,6 +364,7 @@ document.addEventListener("DOMContentLoaded", function() {
     var DOCK_MAX = 1.3, DOCK_RANGE = 100;
     function dockMove(dock, e) {
         if(dock.classList.contains('dock-hidden')) return;
+        if(window.DragSystem && DragSystem.dragging) return;   // while rearranging, the drag preview owns the icons
         var items = Array.prototype.slice.call(dock.querySelectorAll('.dock-item'));
         var base = dock.getBoundingClientRect().left;
         var k = [], extra = [], total = 0;
@@ -1732,6 +1734,7 @@ var DragSystem = {
                     let fv = document.getElementById('folder-view');
                     if(fv) fv.classList.add('dragging-out');   // fades the window so the desktop shows through
                 }
+                if(this.sourceType === 'dock') this.dockPreview(e.clientX, e.clientY);
                 this.proxy.style.display = 'block';
                 this.proxy.style.left = (e.clientX - 25) + 'px';
                 this.proxy.style.top = (e.clientY - 25) + 'px';
@@ -1769,7 +1772,7 @@ var DragSystem = {
             let dk = document.getElementById('dock-container'), dr = dk && dk.getBoundingClientRect();
             if(this.sourceType === 'dock' && dr && e.clientY > dr.top - 30 && e.clientY < dr.bottom + 30 && e.clientX > dr.left - 40 && e.clientX < dr.right + 40) {
                 // dropped on the taskbar itself: rearrange
-                moveDockApp(this.appId, e.clientX);
+                moveDockApp(this.appId, e.clientX, this.dockAt);
                 let stop = function(ev) { ev.stopPropagation(); ev.preventDefault(); };
                 window.addEventListener('click', stop, true);
                 setTimeout(function() { window.removeEventListener('click', stop, true); }, 80);
@@ -1814,6 +1817,40 @@ var DragSystem = {
         this.reset();
     },
     
+    // iOS-style: while a pinned app is dragged over the taskbar, the others slide aside to open a gap.
+    dockPreview: function(x, y) {
+        let dk = document.getElementById('dock-container');
+        if(!dk || !this.sourceEl) return;
+        let dr = dk.getBoundingClientRect();
+        let items = Array.prototype.slice.call(dk.querySelectorAll('.dock-item[data-id]')).filter(function(el) { return APPS[el.dataset.id] && APPS[el.dataset.id].pinned; });
+        let src = this.sourceEl, si = items.indexOf(src);
+        let over = y > dr.top - 30 && y < dr.bottom + 30 && x > dr.left - 40 && x < dr.right + 40;
+        dk.classList.add('dock-reordering');
+        src.style.opacity = over ? '0' : '1';
+        if(si < 0 || items.length < 2) return;
+        let pitch = items[1].offsetLeft - items[0].offsetLeft;
+        let others = items.filter(function(el) { return el !== src; });
+        let at = others.length;
+        if(over) {
+            for(let i = 0; i < others.length; i++) {
+                let c = dr.left + others[i].offsetLeft + others[i].offsetWidth / 2;   // layout position, ignores our own shifting
+                if(x < c) { at = i; break; }
+            }
+        } else at = si;
+        this.dockAt = over ? at : undefined;
+        items.forEach(function(el) {
+            let to = el === src ? at : (others.indexOf(el) < at ? others.indexOf(el) : others.indexOf(el) + 1);
+            el.style.translate = ((to - items.indexOf(el)) * pitch) + 'px 0';
+        });
+    },
+    dockPreviewClear: function() {
+        let dk = document.getElementById('dock-container');
+        if(!dk) return;
+        dk.classList.remove('dock-reordering');
+        dk.querySelectorAll('.dock-item').forEach(function(el) { el.style.translate = ''; });
+        this.dockAt = undefined;
+    },
+
     // Dropping an app that was dragged out of a folder window.
     endFromFolder: function(e) {
         let src = this.folderItem;
@@ -1855,6 +1892,7 @@ var DragSystem = {
     },
 
     reset: function() {
+        if(this.sourceType === 'dock') this.dockPreviewClear();
         this.folderClosed = false;
         this.dragging = false;
         if(this.sourceEl) this.sourceEl.style.opacity = '1';
