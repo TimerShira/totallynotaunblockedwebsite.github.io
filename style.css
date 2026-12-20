@@ -1687,3 +1687,6 @@ html.cc-idle #cc-dot, html.cc-idle #cc-ring, html.cc-idle #cc-shape { opacity: 0
 .wg-tk-c { font-size: 12px; font-weight: 700; min-width: 66px; text-align: right; font-variant-numeric: tabular-nums; }
 .wg-tk-c.up { color: #4cd964; }
 .wg-tk-c.down { color: #ff6b6b; }
+
+/* home screen date and time under the day */
+.hud-sub { font-family: var(--font-main); font-weight: 700; font-size: 1.1rem; letter-spacing: .28em; text-indent: .28em; color: rgba(255,255,255,.62); text-transform: uppercase; text-align: center; margin-top: 6px; }
