@@ -36,7 +36,7 @@
         var inner = hand ? HAND : d[0], hx = hand ? 0.37 : d[2], hy = hand ? 0.1 : d[3];
         if (name === 'custom') {
             var cu = cfg().cursorCustom;
-            if (cu && cu.img) { inner = '<image href="' + cu.img + '" width="24" height="24" style="image-rendering:pixelated"/>'; hx = cu.hx; hy = cu.hy; }
+            if (cu && cu.img) { inner = '<image href="' + cu.img + '" width="24" height="24"' + ((cu.n || 24) <= 64 ? ' style="image-rendering:pixelated"' : '') + '/>'; hx = cu.hx; hy = cu.hy; }
             else { inner = ARROW; hx = 0.15; hy = 0.1; }
         }
         shape.innerHTML = '<svg viewBox="0 0 24 24" width="100%" height="100%" style="' + (hand ? d[1] : d[1]) + '">' + inner + '</svg>';

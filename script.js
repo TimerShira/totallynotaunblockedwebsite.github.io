@@ -984,7 +984,12 @@ function openWindow(id) {
                         .mini-btn.on { background: #fff; color: #000; }
                         .ed-card { display: block !important; }
                         .ed-body { display: flex; gap: 18px; flex-wrap: wrap; margin-top: 14px; }
-                        #ed-cv { width: 288px; height: 288px; border-radius: 10px; border: 1px solid var(--hair); image-rendering: pixelated; touch-action: none; background: #222; }
+                        .ed-view { width: 300px; height: 300px; max-width: 100%; overflow: auto; border-radius: 10px; border: 1px solid var(--hair); background: #222; flex: none; }
+                        #ed-cv { display: block; image-rendering: pixelated; touch-action: none; }
+                        .ed-row input[type=number], .ed-imp input[type=number] { background: rgba(255,255,255,0.1); color: inherit; border: 1px solid var(--hair); border-radius: 8px; padding: 4px 6px; font: inherit; }
+                        .ed-dim { opacity: .6; font-weight: 600; font-size: 12px; }
+                        .ed-imp { display: flex; flex-direction: column; gap: 6px; padding: 10px; border: 1px solid var(--hair); border-radius: 10px; background: rgba(0,0,0,0.25); font-size: 13px; font-weight: 600; }
+                        .ed-imp label { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
                         .ed-side { display: flex; flex-direction: column; gap: 10px; flex: 1; min-width: 190px; }
                         .ed-tools { display: flex; flex-wrap: wrap; gap: 6px; }
                         .ed-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-weight: 700; font-size: 13px; }
@@ -1119,7 +1124,7 @@ function openWindow(id) {
                     <div class="setting-card ed-card">
                         <div class="setting-text"><b>Cursor Editor</b><small>Draw your own cursor pixel by pixel, or import a picture</small></div>
                         <div class="ed-body">
-                            <canvas id="ed-cv" width="288" height="288"></canvas>
+                            <div class="ed-view"><canvas id="ed-cv" width="288" height="288"></canvas></div>
                             <div class="ed-side">
                                 <div class="ed-tools">
                                     <button type="button" class="mini-btn on" data-tool="pen">Pen</button>
@@ -1128,6 +1133,8 @@ function openWindow(id) {
                                     <button type="button" class="mini-btn" data-tool="pick">Pick</button>
                                     <button type="button" class="mini-btn" data-tool="hot">Click point</button>
                                 </div>
+                                <div class="ed-row"><span>Grid</span><input type="number" id="ed-size" min="4" max="512" value="24" style="width:70px"><button type="button" class="mini-btn" id="ed-setsize">Set size</button><span id="ed-dim" class="ed-dim"></span></div>
+                                <div class="ed-row"><span>Zoom</span><input type="range" id="ed-zoom" min="1" max="24" value="12" style="width:110px"><span>Brush</span><select id="ed-brush"><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="5">5</option><option value="8">8</option><option value="12">12</option></select></div>
                                 <div class="ed-row"><span>Color</span><input type="color" id="ed-col" value="#ffffff"></div>
                                 <div class="ed-row" id="ed-pal"></div>
                                 <div class="ed-row"><span>Preview</span><span class="ed-prev"><canvas id="ed-prev" width="24" height="24"></canvas></span></div>
@@ -1136,6 +1143,13 @@ function openWindow(id) {
                                     <button type="button" class="mini-btn" id="ed-clear">Clear</button>
                                     <button type="button" class="mini-btn" id="ed-import">Import picture</button>
                                     <input type="file" id="ed-file" accept="image/*" style="display:none">
+                                </div>
+                                <div id="ed-imp" class="ed-imp" style="display:none">
+                                    <div id="ed-imp-info"></div>
+                                    <label><input type="radio" name="ed-imp-m" value="orig" checked> Original size <span id="ed-imp-o"></span></label>
+                                    <label><input type="radio" name="ed-imp-m" value="grid"> Fit my current grid <span id="ed-imp-g"></span></label>
+                                    <label><input type="radio" name="ed-imp-m" value="custom"> Pick a size <input type="number" id="ed-imp-n" min="4" max="512" value="64" style="width:70px"></label>
+                                    <div class="ed-tools"><button type="button" class="mini-btn ed-save" id="ed-imp-yes">Import</button><button type="button" class="mini-btn" id="ed-imp-no">Cancel</button></div>
                                 </div>
                                 <div class="ed-tools">
                                     <button type="button" class="mini-btn ed-save" id="ed-save">Save and use</button>
@@ -1353,74 +1367,139 @@ function openWindow(id) {
                         try { document.body.style.fontFamily = window.parent.getComputedStyle(window.parent.document.documentElement).getPropertyValue('--font-main'); } catch(e) {}
                         // ---- cursor editor ----
                         (function() {
-                            var N = 24, CELL = 12, cv = document.getElementById('ed-cv'), c = cv.getContext('2d');
-                            var grid = [], undo = [], tool = 'pen', hot = { x: 1, y: 1 }, down = false;
-                            var cu = prefs.cursorCustom;
-                            for (var i = 0; i < N * N; i++) grid.push((cu && cu.grid && cu.grid[i]) || '');
-                            if (cu && cu.hx !== undefined) hot = { x: Math.min(N - 1, Math.floor(cu.hx * N)), y: Math.min(N - 1, Math.floor(cu.hy * N)) };
+                            var MAXN = 512, N = 24, zoom = 12, pix, pc, cv = document.getElementById('ed-cv'), c = cv.getContext('2d');
+                            var undo = [], tool = 'pen', hot = { x: 1, y: 1 }, down = false, lastCell = null, brush = 1;
                             var colEl = document.getElementById('ed-col'), msg = document.getElementById('ed-msg');
+                            var sizeEl = document.getElementById('ed-size'), zoomEl = document.getElementById('ed-zoom'), brushEl = document.getElementById('ed-brush');
+                            var checker = (function() { var t = document.createElement('canvas'); t.width = t.height = 16; var x = t.getContext('2d'); x.fillStyle = '#2c2c33'; x.fillRect(0, 0, 16, 16); x.fillStyle = '#3a3a42'; x.fillRect(0, 0, 8, 8); x.fillRect(8, 8, 8, 8); return c.createPattern(t, 'repeat'); })();
                             var pal = ['#ffffff', '#000000', '#ff4d4d', '#ff9f1a', '#ffd93d', '#4cd964', '#2ec4f1', '#5b6cff', '#c264ff', '#ff6fb5'];
                             var palEl = document.getElementById('ed-pal');
                             pal.forEach(function(p) { var b = document.createElement('button'); b.type = 'button'; b.className = 'ed-sw'; b.style.background = p; b.onclick = function() { colEl.value = p; if (tool === 'erase' || tool === 'pick' || tool === 'hot') setTool('pen'); }; palEl.appendChild(b); });
+
+                            function newPix(n) { pix = document.createElement('canvas'); pix.width = pix.height = n; pc = pix.getContext('2d', { willReadFrequently: true }); N = n; }
+                            function autoZoom() { return N <= 24 ? 12 : N <= 48 ? 7 : N <= 96 ? 4 : N <= 200 ? 3 : 2; }
+                            function setZoom(z) { zoom = Math.max(1, Math.min(24, Math.floor(4096 / N), z)); zoomEl.max = Math.min(24, Math.floor(4096 / N)); zoomEl.value = zoom; layout(); }
+                            function layout() { cv.width = cv.height = N * zoom; cv.style.width = cv.style.height = (N * zoom) + 'px'; draw(); }
                             function draw() {
-                                c.clearRect(0, 0, cv.width, cv.height);
-                                for (var y = 0; y < N; y++) for (var x = 0; x < N; x++) {
-                                    c.fillStyle = (x + y) % 2 ? '#3a3a42' : '#2c2c33'; c.fillRect(x * CELL, y * CELL, CELL, CELL);
-                                    var g = grid[y * N + x]; if (g) { c.fillStyle = g; c.fillRect(x * CELL, y * CELL, CELL, CELL); }
+                                var S = N * zoom;
+                                c.fillStyle = checker; c.fillRect(0, 0, S, S);
+                                c.imageSmoothingEnabled = false; c.drawImage(pix, 0, 0, S, S);
+                                if (zoom >= 8) {
+                                    c.strokeStyle = 'rgba(255,255,255,0.07)'; c.lineWidth = 1; c.beginPath();
+                                    for (var k = 1; k < N; k++) { c.moveTo(k * zoom + 0.5, 0); c.lineTo(k * zoom + 0.5, S); c.moveTo(0, k * zoom + 0.5); c.lineTo(S, k * zoom + 0.5); }
+                                    c.stroke();
                                 }
-                                c.strokeStyle = 'rgba(255,255,255,0.06)'; c.lineWidth = 1; c.beginPath();
-                                for (var k = 1; k < N; k++) { c.moveTo(k * CELL + 0.5, 0); c.lineTo(k * CELL + 0.5, cv.height); c.moveTo(0, k * CELL + 0.5); c.lineTo(cv.width, k * CELL + 0.5); }
-                                c.stroke();
-                                c.strokeStyle = '#ff2d55'; c.lineWidth = 2; c.strokeRect(hot.x * CELL + 1, hot.y * CELL + 1, CELL - 2, CELL - 2);
-                                var pv = document.getElementById('ed-prev').getContext('2d'); pv.clearRect(0, 0, N, N);
-                                for (var yy = 0; yy < N; yy++) for (var xx = 0; xx < N; xx++) { var q = grid[yy * N + xx]; if (q) { pv.fillStyle = q; pv.fillRect(xx, yy, 1, 1); } }
+                                var hs = Math.max(zoom, 8), hx = hot.x * zoom + zoom / 2, hy = hot.y * zoom + zoom / 2;
+                                c.strokeStyle = '#ff2d55'; c.lineWidth = 2; c.strokeRect(hx - hs / 2 + 1, hy - hs / 2 + 1, hs - 2, hs - 2);
+                                var pv = document.getElementById('ed-prev').getContext('2d'); pv.clearRect(0, 0, 24, 24);
+                                pv.imageSmoothingEnabled = N > 48; pv.drawImage(pix, 0, 0, 24, 24);
+                                var sz = document.getElementById('ed-dim'); if (sz) sz.textContent = N + ' x ' + N;
                             }
                             function setTool(t) { tool = t; var bs = document.querySelectorAll('[data-tool]'); for (var i = 0; i < bs.length; i++) bs[i].classList.toggle('on', bs[i].getAttribute('data-tool') === t); }
                             var tb = document.querySelectorAll('[data-tool]'); for (var ti = 0; ti < tb.length; ti++) tb[ti].onclick = function() { setTool(this.getAttribute('data-tool')); };
                             function cell(e) { var r = cv.getBoundingClientRect(); return { x: Math.max(0, Math.min(N - 1, Math.floor((e.clientX - r.left) / r.width * N))), y: Math.max(0, Math.min(N - 1, Math.floor((e.clientY - r.top) / r.height * N))) }; }
-                            function fill(x, y, to) {
-                                var from = grid[y * N + x]; if (from === to) return;
-                                var st = [[x, y]];
-                                while (st.length) { var p = st.pop(), px = p[0], py = p[1]; if (px < 0 || py < 0 || px >= N || py >= N || grid[py * N + px] !== from) continue; grid[py * N + px] = to; st.push([px + 1, py], [px - 1, py], [px, py + 1], [px, py - 1]); }
+                            function snap() { try { undo.push(pc.getImageData(0, 0, N, N)); } catch (e) {} if (undo.length > 25) undo.shift(); }
+                            function stamp(x, y, erase) {
+                                var o = Math.floor(brush / 2);
+                                if (erase) pc.clearRect(x - o, y - o, brush, brush); else { pc.fillStyle = colEl.value; pc.fillRect(x - o, y - o, brush, brush); }
                             }
-                            function snap() { undo.push(grid.slice()); if (undo.length > 30) undo.shift(); }
+                            function line(a, b, erase) {
+                                var dx = Math.abs(b.x - a.x), dy = Math.abs(b.y - a.y), sx = a.x < b.x ? 1 : -1, sy = a.y < b.y ? 1 : -1, err = dx - dy, x = a.x, y = a.y;
+                                for (var guard = 0; guard < 2000; guard++) {
+                                    stamp(x, y, erase);
+                                    if (x === b.x && y === b.y) break;
+                                    var e2 = 2 * err; if (e2 > -dy) { err -= dy; x += sx; } if (e2 < dx) { err += dx; y += sy; }
+                                }
+                            }
+                            function hex(d, i) { return '#' + [d[i], d[i + 1], d[i + 2]].map(function(n) { return ('0' + n.toString(16)).slice(-2); }).join(''); }
+                            function floodFill(x, y) {
+                                var img = pc.getImageData(0, 0, N, N), d = new Uint32Array(img.data.buffer);
+                                var t = document.createElement('canvas'); t.width = t.height = 1; var tc = t.getContext('2d'); tc.fillStyle = colEl.value; tc.fillRect(0, 0, 1, 1);
+                                var want = new Uint32Array(tc.getImageData(0, 0, 1, 1).data.buffer)[0], from = d[y * N + x];
+                                if (from === want) return;
+                                var st = [y * N + x];
+                                while (st.length) {
+                                    var p = st.pop(); if (d[p] !== from) continue;
+                                    d[p] = want; var px = p % N;
+                                    if (px > 0) st.push(p - 1); if (px < N - 1) st.push(p + 1); if (p >= N) st.push(p - N); if (p < N * (N - 1)) st.push(p + N);
+                                }
+                                pc.putImageData(img, 0, 0);
+                            }
                             function act(e, first) {
-                                var p = cell(e), i = p.y * N + p.x;
+                                var p = cell(e);
                                 if (tool === 'hot') { hot = p; draw(); return; }
-                                if (tool === 'pick') { if (grid[i]) colEl.value = grid[i]; setTool('pen'); return; }
-                                if (tool === 'fill') { if (first) { snap(); fill(p.x, p.y, colEl.value); draw(); } return; }
-                                var v = tool === 'erase' ? '' : colEl.value; if (grid[i] !== v) { grid[i] = v; draw(); }
+                                if (tool === 'pick') { var px = pc.getImageData(p.x, p.y, 1, 1).data; if (px[3] > 0) colEl.value = hex(px, 0); setTool('pen'); return; }
+                                if (tool === 'fill') { if (first) { snap(); floodFill(p.x, p.y); draw(); } return; }
+                                var er = tool === 'erase';
+                                if (first || !lastCell) stamp(p.x, p.y, er); else line(lastCell, p, er);
+                                lastCell = p; draw();
                             }
-                            cv.addEventListener('mousedown', function(e) { e.preventDefault(); down = true; if (tool === 'pen' || tool === 'erase') snap(); act(e, true); });
+                            cv.addEventListener('mousedown', function(e) { e.preventDefault(); down = true; lastCell = null; if (tool === 'pen' || tool === 'erase') snap(); act(e, true); });
                             window.addEventListener('mousemove', function(e) { if (down && (tool === 'pen' || tool === 'erase' || tool === 'hot')) act(e, false); });
-                            window.addEventListener('mouseup', function() { down = false; });
-                            document.getElementById('ed-undo').onclick = function() { if (undo.length) { grid = undo.pop(); draw(); } };
-                            document.getElementById('ed-clear').onclick = function() { snap(); grid = grid.map(function() { return ''; }); draw(); };
-                            var fileEl = document.getElementById('ed-file');
+                            window.addEventListener('mouseup', function() { down = false; lastCell = null; });
+                            document.getElementById('ed-undo').onclick = function() { if (undo.length) { var s = undo.pop(); if (s.width !== N) { newPix(s.width); } pc.putImageData(s, 0, 0); sizeEl.value = N; setZoom(zoom); } };
+                            document.getElementById('ed-clear').onclick = function() { snap(); pc.clearRect(0, 0, N, N); draw(); };
+                            brushEl.onchange = function() { brush = +brushEl.value; };
+                            zoomEl.oninput = function() { setZoom(+zoomEl.value); };
+                            function resizeGrid(n) {
+                                n = Math.max(4, Math.min(MAXN, Math.round(n) || 24));
+                                if (n === N) return;
+                                snap(); var old = pix; newPix(n); pc.drawImage(old, 0, 0);
+                                hot = { x: Math.min(hot.x, n - 1), y: Math.min(hot.y, n - 1) };
+                                sizeEl.value = n; undo = undo.filter(function(s) { return s.width === n; }); setZoom(autoZoom());
+                            }
+                            document.getElementById('ed-setsize').onclick = function() { resizeGrid(+sizeEl.value); msg.textContent = 'Grid is ' + N + ' x ' + N + '. Your drawing stays in the top left corner.'; };
+                            sizeEl.onkeydown = function(e) { if (e.key === 'Enter') document.getElementById('ed-setsize').click(); };
+
+                            // ---- import with a size choice ----
+                            var fileEl = document.getElementById('ed-file'), imp = document.getElementById('ed-imp'), pending = null;
                             document.getElementById('ed-import').onclick = function() { fileEl.click(); };
+                            function impMode() { var r = document.querySelector('input[name=ed-imp-m]:checked'); return r ? r.value : 'orig'; }
                             fileEl.onchange = function() {
                                 var f = fileEl.files && fileEl.files[0]; if (!f) return;
                                 var im = new Image(), url = URL.createObjectURL(f);
                                 im.onload = function() {
-                                    var t = document.createElement('canvas'); t.width = N; t.height = N; var tc = t.getContext('2d');
-                                    var sc = Math.min(N / im.width, N / im.height), w = im.width * sc, h = im.height * sc;
-                                    tc.drawImage(im, (N - w) / 2, (N - h) / 2, w, h);
-                                    var d = tc.getImageData(0, 0, N, N).data; snap();
-                                    for (var i = 0; i < N * N; i++) { var a = d[i * 4 + 3]; grid[i] = a > 60 ? '#' + [d[i * 4], d[i * 4 + 1], d[i * 4 + 2]].map(function(n) { return ('0' + n.toString(16)).slice(-2); }).join('') : ''; }
-                                    URL.revokeObjectURL(url); draw(); msg.textContent = 'Imported. Press Save and use.';
+                                    pending = im;
+                                    var big = Math.max(im.width, im.height), orig = Math.min(MAXN, big);
+                                    document.getElementById('ed-imp-info').textContent = 'Picture is ' + im.width + ' x ' + im.height + ' pixels.';
+                                    document.getElementById('ed-imp-o').textContent = orig + ' x ' + orig + (big > MAXN ? ' (shrunk, the max is ' + MAXN + ')' : '');
+                                    document.getElementById('ed-imp-g').textContent = N + ' x ' + N;
+                                    document.getElementById('ed-imp-n').value = Math.min(64, MAXN);
+                                    imp.style.display = 'block';
                                 };
+                                im.onerror = function() { msg.textContent = 'That file could not be read as a picture.'; };
                                 im.src = url; fileEl.value = '';
                             };
+                            document.getElementById('ed-imp-no').onclick = function() { imp.style.display = 'none'; pending = null; };
+                            document.getElementById('ed-imp-yes').onclick = function() {
+                                if (!pending) return;
+                                var m = impMode(), im = pending, n = N;
+                                if (m === 'orig') n = Math.min(MAXN, Math.max(im.width, im.height));
+                                else if (m === 'custom') n = Math.max(4, Math.min(MAXN, Math.round(+document.getElementById('ed-imp-n').value) || 64));
+                                snap();
+                                if (n !== N) { newPix(n); hot = { x: Math.min(hot.x, n - 1), y: Math.min(hot.y, n - 1) }; sizeEl.value = n; undo = undo.filter(function(s) { return s.width === n; }); }
+                                pc.clearRect(0, 0, N, N);
+                                var sc = Math.min(N / im.width, N / im.height, m === 'orig' ? 1 : 1e9), w = Math.max(1, Math.round(im.width * sc)), h = Math.max(1, Math.round(im.height * sc));
+                                pc.imageSmoothingEnabled = (w < im.width || h < im.height);
+                                pc.drawImage(im, Math.floor((N - w) / 2), Math.floor((N - h) / 2), w, h);
+                                imp.style.display = 'none'; pending = null; setZoom(autoZoom());
+                                msg.textContent = 'Imported at ' + N + ' x ' + N + '. Press Save and use.';
+                            };
+
                             function payload() {
-                                var t = document.createElement('canvas'); t.width = N; t.height = N; var tc = t.getContext('2d');
-                                for (var y = 0; y < N; y++) for (var x = 0; x < N; x++) { var g = grid[y * N + x]; if (g) { tc.fillStyle = g; tc.fillRect(x, y, 1, 1); } }
-                                if (!grid.some(function(g) { return !!g; })) { msg.textContent = 'Draw something first.'; return null; }
-                                return { img: t.toDataURL('image/png'), hx: (hot.x + 0.5) / N, hy: (hot.y + 0.5) / N, grid: grid.slice(), v: Date.now() };
+                                var d = pc.getImageData(0, 0, N, N).data, any = false;
+                                for (var i = 3; i < d.length; i += 4) { if (d[i] > 0) { any = true; break; } }
+                                if (!any) { msg.textContent = 'Draw something first.'; return null; }
+                                var url = pix.toDataURL('image/png');
+                                if (url.length > 900000) { msg.textContent = 'That picture is too big to save. Try a smaller grid.'; return null; }
+                                return { img: url, n: N, hx: (hot.x + 0.5) / N, hy: (hot.y + 0.5) / N, v: Date.now() };
                             }
                             function useIt(pl) {
-                                window.parent.updateSysSetting('cursorCustom', { img: pl.img, hx: pl.hx, hy: pl.hy, grid: pl.grid, v: Date.now() });
-                                window.parent.updateSysSetting('cursorStyle', 'custom');
-                                document.getElementById('cur-style').value = 'custom';
+                                try {
+                                    window.parent.updateSysSetting('cursorCustom', { img: pl.img, n: pl.n || 24, hx: pl.hx, hy: pl.hy, v: Date.now() });
+                                    window.parent.updateSysSetting('cursorStyle', 'custom');
+                                    document.getElementById('cur-style').value = 'custom';
+                                } catch (e) { msg.textContent = 'Could not save, the browser storage is full. Delete some saved cursors.'; }
                             }
                             document.getElementById('ed-save').onclick = function() {
                                 var pl = payload(); if (!pl) return;
@@ -1429,7 +1508,16 @@ function openWindow(id) {
                             };
                             // ---- library of named cursors ----
                             var lib = (prefs.cursorLib || []).slice(), armed = -1, nameEl = document.getElementById('ed-name');
-                            function saveLib() { window.parent.updateSysSetting('cursorLib', lib.slice()); }
+                            function saveLib() { try { window.parent.updateSysSetting('cursorLib', lib.slice()); } catch (e) { msg.textContent = 'Could not save, the browser storage is full. Delete some saved cursors.'; } }
+                            function loadImg(it) {
+                                var im = new Image();
+                                im.onload = function() {
+                                    snap(); newPix(Math.min(MAXN, it.n || im.width)); pc.imageSmoothingEnabled = false; pc.drawImage(im, 0, 0, N, N);
+                                    hot = { x: Math.min(N - 1, Math.floor(it.hx * N)), y: Math.min(N - 1, Math.floor(it.hy * N)) };
+                                    sizeEl.value = N; undo = undo.filter(function(s) { return s.width === N; }); setZoom(autoZoom());
+                                };
+                                im.src = it.img;
+                            }
                             function renderLib() {
                                 var box = document.getElementById('ed-list'); box.innerHTML = '';
                                 if (!lib.length) { box.innerHTML = '<span class="ed-empty">Nothing saved yet. Draw one, name it and press Add to my cursors.</span>'; return; }
@@ -1441,7 +1529,7 @@ function openWindow(id) {
                                     var bt = document.createElement('div'); bt.className = 'ed-tools';
                                     function btn(t, fn) { var b = document.createElement('button'); b.type = 'button'; b.className = 'mini-btn'; b.textContent = t; b.onclick = fn; bt.appendChild(b); return b; }
                                     btn('Use', function() { useIt(it); renderLib(); });
-                                    btn('Edit', function() { grid = it.grid.slice(); hot = { x: Math.floor(it.hx * N), y: Math.floor(it.hy * N) }; nameEl.value = it.name; undo = []; draw(); msg.textContent = 'Loaded ' + it.name + '. Change it, then Add to my cursors with the same name to replace it.'; });
+                                    btn('Edit', function() { loadImg(it); nameEl.value = it.name; msg.textContent = 'Loaded ' + it.name + '. Change it, then Add to my cursors with the same name to replace it.'; });
                                     btn(armed === i ? 'Sure?' : 'Delete', function() {
                                         if (armed !== i) { armed = i; renderLib(); return; }
                                         armed = -1; lib.splice(i, 1); saveLib(); renderLib();
@@ -1457,8 +1545,12 @@ function openWindow(id) {
                                 if (at >= 0) lib[at] = pl; else lib.push(pl);
                                 saveLib(); armed = -1; renderLib(); msg.textContent = (at >= 0 ? 'Updated ' : 'Added ') + nm + '.';
                             };
+                            // start: load the cursor that is currently on, or a blank 24 x 24
+                            newPix(24); sizeEl.value = 24; setZoom(12);
+                            var cu = prefs.cursorCustom;
+                            if (cu && cu.img) loadImg({ img: cu.img, n: cu.n || 24, hx: cu.hx, hy: cu.hy });
+                            window.__edUndoReset = function() { undo = []; };
                             renderLib();
-                            draw();
                         })();
                         document.getElementById('chk-idle').checked = prefs.idleLock;
                         document.getElementById('chk-redir').checked = prefs.redirectConfirm;
