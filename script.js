@@ -936,6 +936,7 @@ function openWindow(id) {
                         .mini-btn:hover { background: rgba(255,255,255,0.25); }
                         .group { cursor: pointer; user-select: none; display: flex; align-items: center; gap: 8px; }
                         .group:hover { color: #fff; }
+                        .group-body { transition: max-height .3s ease, opacity .25s ease; }
                         .group .chev { display: inline-block; transition: transform .2s; font-size: 12px; }
                         .group.folded .chev { transform: rotate(-90deg); }
                         .mini-btn.on { background: #fff; color: #000; }
@@ -1140,7 +1141,7 @@ function openWindow(id) {
                         <div class="setting-text"><b>Click Ripple</b><small>A small pulse where you click</small></div>
                         <label class="switch"><input type="checkbox" id="cur-click" onchange="window.parent.updateSysSetting('cursorClick',this.checked)"><span class="slider"></span></label>
                     </div>
-                    <div class="group">Vibes</div>
+                    <div class="group">Effects</div>
                     <div class="setting-card">
                         <div class="setting-text"><b>Ambient Effect</b><small>Something drifting over your wallpaper</small></div>
                         <select id="vb-fx" onchange="window.parent.updateSysSetting('vibeFx',this.value)">
@@ -1356,10 +1357,23 @@ function openWindow(id) {
                                 g.parentNode.insertBefore(box, g.nextSibling);
                                 var key = g.textContent.trim();
                                 g.innerHTML = '<span class="chev">&#9662;</span> ' + g.textContent;
-                                function set(folded) { g.classList.toggle('folded', folded); box.style.display = folded ? 'none' : ''; }
-                                set(saved[key] === 1);
+                                box.className = 'group-body';
+                                function set(folded, anim) {
+                                    g.classList.toggle('folded', folded);
+                                    if (!anim) { box.style.maxHeight = folded ? '0px' : 'none'; box.style.opacity = folded ? '0' : '1'; box.style.visibility = folded ? 'hidden' : ''; box.style.overflow = folded ? 'hidden' : ''; return; }
+                                    box.style.overflow = 'hidden'; box.style.visibility = '';
+                                    if (folded) {
+                                        box.style.maxHeight = box.scrollHeight + 'px'; box.offsetHeight;
+                                        box.style.maxHeight = '0px'; box.style.opacity = '0';
+                                        setTimeout(function() { if (g.classList.contains('folded')) box.style.visibility = 'hidden'; }, 320);
+                                    } else {
+                                        box.style.maxHeight = box.scrollHeight + 'px'; box.style.opacity = '1';
+                                        setTimeout(function() { if (!g.classList.contains('folded')) { box.style.maxHeight = 'none'; box.style.overflow = ''; } }, 320);
+                                    }
+                                }
+                                set(saved[key] === 1, false);
                                 g.addEventListener('click', function() {
-                                    var f = !g.classList.contains('folded'); set(f);
+                                    var f = !g.classList.contains('folded'); set(f, true);
                                     saved[key] = f ? 1 : 0; try { localStorage.setItem('cfg_folded', JSON.stringify(saved)); } catch(e) {}
                                 });
                             });
