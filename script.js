@@ -113,6 +113,12 @@ if(!sysConfig.cursorTrailSize) sysConfig.cursorTrailSize = 50;
 if(sysConfig.cursorTrailColor === undefined) sysConfig.cursorTrailColor = '';
 if(sysConfig.cursorHover === undefined) sysConfig.cursorHover = true;
 if(sysConfig.cursorClick === undefined) sysConfig.cursorClick = true;
+if(sysConfig.lockDay === undefined) sysConfig.lockDay = true;
+if(sysConfig.lockDate === undefined) sysConfig.lockDate = true;
+if(sysConfig.lockDateFmt === undefined) sysConfig.lockDateFmt = 'long';
+if(sysConfig.lockTime === undefined) sysConfig.lockTime = true;
+if(sysConfig.lockTimeFmt === undefined) sysConfig.lockTimeFmt = '24';
+if(sysConfig.lockDash === undefined) sysConfig.lockDash = true;
 if(sysConfig.cursorAccel === undefined) sysConfig.cursorAccel = 100;
 if(sysConfig.cursorMaxSpeed === undefined) sysConfig.cursorMaxSpeed = 0;
 if(sysConfig.cursorIdle === undefined) sysConfig.cursorIdle = 0;
@@ -188,6 +194,7 @@ window.updateSysSetting = function(key, value) {
     if(key === 'theme') applyTheme();
     if(key.indexOf('cursor') === 0 && window.applyCursor) window.applyCursor();
     if(key === 'wpLoop') updateWallpaperLoop();
+    if(key.indexOf('lock') === 0) updateClock();
     if((key.indexOf('vibe') === 0 || key === 'fontStyle') && window.applyVibes) window.applyVibes();
 };
 
@@ -730,10 +737,27 @@ function updateClock() {
     let lTim = document.getElementById('lock-time');
     let hDay = document.getElementById('lbl-day');
     
-    if(lDay) lDay.innerText = dName;
+    let c = (typeof sysConfig !== 'undefined' && sysConfig) || {};
+    let mName = mArr[n.getMonth()];
+    let dateTxt;
+    switch(c.lockDateFmt) {
+        case 'short': dateTxt = mName.slice(0, 3) + ' ' + dNum; break;
+        case 'monthday': dateTxt = mName + ' ' + dNum; break;
+        case 'us': dateTxt = (n.getMonth() + 1) + '/' + n.getDate() + '/' + yr; break;
+        case 'eu': dateTxt = n.getDate() + '/' + (n.getMonth() + 1) + '/' + yr; break;
+        default: dateTxt = dNum + ' ' + mName + ', ' + yr + '.';
+    }
+    let timeTxt;
+    if(c.lockTimeFmt === '12') {
+        let h12 = n.getHours() % 12 || 12;
+        timeTxt = h12 + ':' + min + ' ' + (n.getHours() < 12 ? 'AM' : 'PM');
+    } else timeTxt = hrs + ':' + min;
+    if(c.lockDash !== false) timeTxt = '- ' + timeTxt + ' -';
+
+    if(lDay) { lDay.innerText = dName; lDay.style.display = c.lockDay === false ? 'none' : ''; }
     if(hDay) hDay.innerText = dName;
-    if(lDat) lDat.innerText = dNum + ' ' + mArr[n.getMonth()] + ', ' + yr + '.';
-    if(lTim) lTim.innerText = '- ' + hrs + ':' + min + ' -';
+    if(lDat) { lDat.innerText = dateTxt; lDat.style.display = c.lockDate === false ? 'none' : ''; }
+    if(lTim) { lTim.innerText = timeTxt; lTim.style.display = c.lockTime === false ? 'none' : ''; }
 }
 setInterval(updateClock, 1000);
 
@@ -1148,6 +1172,40 @@ function openWindow(id) {
                         <div class="setting-text"><b>Click Ripple</b><small>A small pulse where you click</small></div>
                         <label class="switch"><input type="checkbox" id="cur-click" onchange="window.parent.updateSysSetting('cursorClick',this.checked)"><span class="slider"></span></label>
                     </div>
+                    <div class="group">Lock Screen</div>
+                    <div class="setting-card">
+                        <div class="setting-text"><b>Show Day Of The Week</b><small>The big word at the top</small></div>
+                        <label class="switch"><input type="checkbox" id="lk-day" onchange="window.parent.updateSysSetting('lockDay',this.checked)"><span class="slider"></span></label>
+                    </div>
+                    <div class="setting-card">
+                        <div class="setting-text"><b>Show Date</b><small>The month and day under it</small></div>
+                        <label class="switch"><input type="checkbox" id="lk-date" onchange="window.parent.updateSysSetting('lockDate',this.checked)"><span class="slider"></span></label>
+                    </div>
+                    <div class="setting-card">
+                        <div class="setting-text"><b>Date Style</b><small>How the month and day are written</small></div>
+                        <select id="lk-datefmt" onchange="window.parent.updateSysSetting('lockDateFmt',this.value)">
+                            <option value="long">20 DECEMBER, 2026.</option>
+                            <option value="monthday">DECEMBER 20</option>
+                            <option value="short">DEC 20</option>
+                            <option value="us">12/20/2026 (US)</option>
+                            <option value="eu">20/12/2026</option>
+                        </select>
+                    </div>
+                    <div class="setting-card">
+                        <div class="setting-text"><b>Show Time</b><small>The small line under the date</small></div>
+                        <label class="switch"><input type="checkbox" id="lk-time" onchange="window.parent.updateSysSetting('lockTime',this.checked)"><span class="slider"></span></label>
+                    </div>
+                    <div class="setting-card">
+                        <div class="setting-text"><b>Time Format</b><small>Regular (AM/PM) or military (24 hour)</small></div>
+                        <select id="lk-timefmt" onchange="window.parent.updateSysSetting('lockTimeFmt',this.value)">
+                            <option value="12">Regular (8:43 PM)</option>
+                            <option value="24">Military (20:43)</option>
+                        </select>
+                    </div>
+                    <div class="setting-card">
+                        <div class="setting-text"><b>Dashes Around Time</b><small>The - 20:43 - look</small></div>
+                        <label class="switch"><input type="checkbox" id="lk-dash" onchange="window.parent.updateSysSetting('lockDash',this.checked)"><span class="slider"></span></label>
+                    </div>
                     <div class="group">Effects</div>
                     <div class="setting-card">
                         <div class="setting-text"><b>Ambient Effect</b><small>Something drifting over your wallpaper</small></div>
@@ -1235,6 +1293,12 @@ function openWindow(id) {
                         window.curSpeed = function(v) { var m = v >= 6000 ? 0 : v; document.getElementById('cur-speed-txt').textContent = m ? (m + ' pixels per second max') : 'No limit'; window.parent.updateSysSetting('cursorMaxSpeed', m); };
                         document.getElementById('cur-speed-txt').textContent = prefs.cursorMaxSpeed ? (prefs.cursorMaxSpeed + ' pixels per second max') : 'No limit';
                         document.getElementById('cur-idle').value = String(prefs.cursorIdle || 0);
+                        document.getElementById('lk-day').checked = prefs.lockDay;
+                        document.getElementById('lk-date').checked = prefs.lockDate;
+                        document.getElementById('lk-datefmt').value = prefs.lockDateFmt;
+                        document.getElementById('lk-time').checked = prefs.lockTime;
+                        document.getElementById('lk-timefmt').value = prefs.lockTimeFmt;
+                        document.getElementById('lk-dash').checked = prefs.lockDash;
                         document.getElementById('vb-fx').value = prefs.vibeFx;
                         document.getElementById('vb-amt').value = prefs.vibeFxAmount;
                         document.getElementById('vb-par').checked = prefs.vibeParallax;
