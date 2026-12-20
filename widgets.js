@@ -15,6 +15,9 @@
         image:    { label: 'Image',    icon: 'fa-image',          w: 260, h: 190 },
         timer:    { label: 'Timer',    icon: 'fa-stopwatch',      w: 240, h: 270 },
         weather:  { label: 'Weather',  icon: 'fa-cloud-sun',      w: 270, h: 130 },
+        calc:     { label: 'Calculator', icon: 'fa-calculator',   w: 240, h: 330 },
+        sysinfo:  { label: 'System Stats', icon: 'fa-microchip',  w: 250, h: 230 },
+        ticker:   { label: 'Crypto & Stocks', icon: 'fa-chart-line', w: 260, h: 200 },
         // quick-access cards (these used to be the fixed right sidebar)
         lastgame:  { label: 'Jump Back In', icon: 'fa-gamepad',      w: 300, h: 84, card: true, action: function () { if (window.launchLastPlayed) window.launchLastPlayed(); } },
         quickplay: { label: 'Quick Play',   icon: 'fa-music',        w: 300, h: 84, card: true, action: function () { if (window.resumeSpotify) window.resumeSpotify(); } },
@@ -156,13 +159,55 @@
         var o = w.o;
         var t = body.querySelector('.wg-text');
         if (!t) { body.textContent = ''; t = h('div', 'wg-text'); body.appendChild(t); }
+        var mode = o.mode || 'text';
+        t.classList.toggle('wg-listmode', mode !== 'text');
         t.textContent = o.text || '';
         t.style.textAlign = o.align || 'left';
         t.style.fontWeight = o.bold ? '800' : '500';
-        if (!o.text) { t.textContent = 'Double-click to edit'; t.style.opacity = '0.5'; } else { t.style.opacity = ''; }
+        if (mode !== 'text') { fillList(w, t, mode); t.style.opacity = ''; }
+        else if (!o.text) { t.textContent = 'Double-click to edit'; t.style.opacity = '0.5'; } else { t.style.opacity = ''; }
         t.classList.toggle('wg-fit', o.autofit !== false);
         if (o.autofit === false) t.style.fontSize = (o.size || 22) + 'px';
         else fitText(w);
+    }
+
+    // checklist ("[ ] item" / "[x] item" lines) and bullet list modes of the text widget
+    function fillList(w, t, mode) {
+        var o = w.o, lines = (o.text || '').split('\n');
+        t.textContent = '';
+        lines.forEach(function (line, i) {
+            if (!line.trim()) return;
+            var m = /^\[( |x|X)\]\s?/.exec(line), done = !!m && m[1] !== ' ', txt = m ? line.slice(m[0].length) : line;
+            var item = h('div', 'wg-li' + (done && mode === 'check' ? ' done' : ''));
+            if (mode === 'check') {
+                var bx = h('button', 'wg-cb' + (done ? ' on' : ''));
+                bx.type = 'button'; bx.setAttribute('aria-label', done ? 'Mark not done' : 'Mark done');
+                bx.onclick = function (e) {
+                    e.stopPropagation();
+                    lines[i] = (done ? '[ ] ' : '[x] ') + txt; o.text = lines.join('\n'); syncEditorText(w); save(); fillContent(w);
+                };
+                item.appendChild(bx);
+            } else item.appendChild(h('span', 'wg-dot', '\u2022'));
+            item.appendChild(h('span', 'wg-li-t', txt));
+            var rm = h('button', 'wg-lx', '\u2715'); rm.type = 'button'; rm.setAttribute('aria-label', 'Remove');
+            rm.onclick = function (e) { e.stopPropagation(); lines.splice(i, 1); o.text = lines.join('\n'); syncEditorText(w); save(); fillContent(w); };
+            item.appendChild(rm);
+            t.appendChild(item);
+        });
+        var add = h('input', 'wg-add'); add.type = 'text'; add.placeholder = '+ Add item'; add.maxLength = 120;
+        add.onkeydown = function (e) {
+            e.stopPropagation();
+            if (e.key !== 'Enter') return;
+            var v = add.value.trim(); if (!v) return;
+            o.text = (o.text ? o.text.replace(/\s+$/, '') + '\n' : '') + (mode === 'check' ? '[ ] ' : '') + v;
+            syncEditorText(w); save(); fillContent(w);
+            var again = els[w.id] && els[w.id].querySelector('.wg-add'); if (again) again.focus();
+        };
+        t.appendChild(add);
+    }
+    function syncEditorText(w) {
+        if (editingId !== w.id || !editorEl) return;
+        var ta = editorEl.querySelector('textarea'); if (ta) ta.value = w.o.text || '';
     }
 
     // Make the text as large as fits inside the widget, so tall, thin or tiny widgets all stay readable.
@@ -258,6 +303,9 @@
         else if (w.type === 'text') fillText(w, body);
         else if (w.type === 'timer') fillTimer(w, body);
         else if (w.type === 'weather') fillWeather(w, body);
+        else if (w.type === 'calc') fillCalc(w, body);
+        else if (w.type === 'sysinfo') fillSys(w, body);
+        else if (w.type === 'ticker') fillTicker(w, body);
         else if (TYPES[w.type].card) fillCard(w, body);
         else fillImage(w, body);
     }
@@ -464,6 +512,282 @@
         });
     }
 
+    /* ---------- calculator ---------- */
+    var CALC_KEYS = [['AC', 'fn'], ['\u232B', 'fn'], ['%', 'fn'], ['\u00F7', 'op'],
+                     ['7'], ['8'], ['9'], ['\u00D7', 'op'],
+                     ['4'], ['5'], ['6'], ['\u2212', 'op'],
+                     ['1'], ['2'], ['3'], ['+', 'op'],
+                     ['\u00B1', 'fn'], ['0'], ['.'], ['=', 'eq']];
+    function calcEval(src) {
+        var s = src.replace(/\u00D7/g, '*').replace(/\u00F7/g, '/').replace(/\u2212/g, '-').replace(/\s/g, ''), i = 0;
+        function peek() { return s.charAt(i); }
+        function expr() {
+            var v = term();
+            while (peek() === '+' || peek() === '-') { var op = s.charAt(i++), r = term(); v = op === '+' ? v + r : v - r; }
+            return v;
+        }
+        function term() {
+            var v = unary();
+            while (peek() === '*' || peek() === '/') { var op = s.charAt(i++), r = unary(); v = op === '*' ? v * r : v / r; }
+            return v;
+        }
+        function unary() { if (peek() === '-') { i++; return -unary(); } if (peek() === '+') { i++; return unary(); } return factor(); }
+        function factor() {
+            var v;
+            if (peek() === '(') { i++; v = expr(); if (peek() === ')') i++; }
+            else {
+                var m = /^\d*\.?\d+|^\d+\.?/.exec(s.slice(i));
+                if (!m) throw new Error('syntax');
+                v = parseFloat(m[0]); i += m[0].length;
+            }
+            while (peek() === '%') { i++; v = v / 100; }
+            return v;
+        }
+        var r = expr();
+        if (i < s.length) throw new Error('syntax');
+        return r;
+    }
+    function calcFmt(n) {
+        if (!isFinite(n)) return n !== n ? 'Error' : (n < 0 ? '-\u221E' : '\u221E');
+        var t = parseFloat(n.toPrecision(12));
+        var str = String(t);
+        if (str.length > 14) str = t.toExponential(6).replace(/\.?0+e/, 'e');
+        return str;
+    }
+    function calcState(w) { if (!w._c) w._c = { expr: '', done: false, prev: '' }; return w._c; }
+    function calcResult(c) {
+        if (!c.expr) return null;
+        var e = c.expr.replace(/[+\u2212\u00D7\u00F7\-(]+$/, '');
+        if (!e) return null;
+        try { return calcEval(e); } catch (x) { return null; }
+    }
+    function calcKey(w, k) {
+        var c = calcState(w), last = c.expr.slice(-1), isOp = /[+\u2212\u00D7\u00F7]/.test(k);
+        if (k === 'AC') { c.expr = ''; c.prev = ''; c.done = false; }
+        else if (k === '\u232B') { if (c.done) { c.expr = ''; c.prev = ''; c.done = false; } else c.expr = c.expr.slice(0, -1); }
+        else if (k === '=') {
+            var r = calcResult(c);
+            if (r != null && c.expr) { c.prev = c.expr + ' ='; c.expr = r === r && isFinite(r) ? calcFmt(r) : ''; c.done = true; if (!c.expr) c.prev = 'Error'; }
+        }
+        else if (k === '\u00B1') {
+            if (c.done) c.done = false;
+            var m = /([+\u2212\u00D7\u00F7(]|^)(-?)(\d*\.?\d*)$/.exec(c.expr);
+            if (m && m[3] !== '') c.expr = c.expr.slice(0, m.index) + m[1] + (m[2] ? '' : '-') + m[3];
+            else if (m && !m[3] && !m[2]) c.expr += '-';
+        }
+        else if (isOp) {
+            if (c.done) { c.done = false; c.prev = ''; }
+            if (!c.expr) { if (k === '\u2212') c.expr = '-'; }
+            else if (/[+\u2212\u00D7\u00F7]/.test(last)) c.expr = c.expr.slice(0, -1) + k;
+            else if (last !== '-' || c.expr.length > 1) c.expr += k;
+        }
+        else if (k === '%') { if (/[\d)%]/.test(last)) { c.done = false; c.expr += '%'; } }
+        else if (k === '.') {
+            if (c.done) { c.expr = ''; c.prev = ''; c.done = false; }
+            var cur = c.expr.split(/[+\u2212\u00D7\u00F7(]/).pop();
+            if (cur.indexOf('.') < 0) c.expr += cur === '' || cur === '-' ? '0.' : '.';
+        }
+        else { // digit
+            if (c.done) { c.expr = ''; c.prev = ''; c.done = false; }
+            if (last === '%') c.expr += '\u00D7';
+            if (c.expr.length < 60) c.expr += k;
+        }
+        paintCalc(w);
+    }
+    function paintCalc(w) {
+        var el = els[w.id]; if (!el) return;
+        var c = calcState(w), a = el.querySelector('.wg-c-expr'), b = el.querySelector('.wg-c-res');
+        if (!a || !b) return;
+        var r = c.done ? null : calcResult(c), has = /[+\u2212\u00D7\u00F7%]/.test(c.expr.replace(/^-/, ''));
+        var top = c.done ? c.prev : (has ? c.expr : ''), big = c.done ? c.expr : (has && r != null ? calcFmt(r) : (c.expr || '0'));
+        if (c.done && !c.expr) big = 'Error';
+        if (a.textContent !== top) a.textContent = top;
+        if (b.textContent !== big) b.textContent = big;
+        b.style.setProperty('--len', String(Math.max(big.length, 6)));
+    }
+    function fillCalc(w, body) {
+        if (body.querySelector('.wg-calc')) { paintCalc(w); return; }
+        body.textContent = '';
+        var box = h('div', 'wg-calc');
+        var disp = h('div', 'wg-c-disp'); disp.appendChild(h('div', 'wg-c-expr')); disp.appendChild(h('div', 'wg-c-res', '0'));
+        var grid = h('div', 'wg-c-grid');
+        CALC_KEYS.forEach(function (k) {
+            var b = h('button', 'wg-c-key' + (k[1] ? ' ' + k[1] : ''), k[0]); b.type = 'button'; b.dataset.k = k[0];
+            b.onclick = function (e) { e.stopPropagation(); calcKey(w, k[0]); };
+            grid.appendChild(b);
+        });
+        box.appendChild(disp); box.appendChild(grid); body.appendChild(box);
+        var KEYMAP = { '*': '\u00D7', '/': '\u00F7', '-': '\u2212', Enter: '=', '=': '=', Backspace: '\u232B', Escape: 'AC', Delete: 'AC' };
+        var host = els[w.id];
+        if (host && !host._calcKeys) {
+            host._calcKeys = true;
+            host.addEventListener('keydown', function (e) {
+                if (e.ctrlKey || e.metaKey || e.altKey) return;
+                var k = KEYMAP[e.key] || e.key;
+                if (/^[0-9.+%]$/.test(k) || ['\u00D7', '\u00F7', '\u2212', '=', '\u232B', 'AC'].indexOf(k) >= 0) { e.preventDefault(); e.stopPropagation(); calcKey(w, k); }
+            });
+        }
+        paintCalc(w);
+    }
+
+    /* ---------- system stats ---------- */
+    var sys = { fps: 0, hist: [], frames: 0, last: 0, run: false, lag: 0, tickAt: 0, gpu: null, bat: null, loaded: false };
+    function sysActive() { for (var i = 0; i < widgets.length; i++) if (widgets[i].type === 'sysinfo') return true; return false; }
+    function sysLoop(t) {
+        sys.frames++;
+        if (t - sys.last >= 1000) {
+            sys.fps = Math.round(sys.frames * 1000 / (t - sys.last)); sys.frames = 0; sys.last = t;
+            sys.hist.push(sys.fps); if (sys.hist.length > 40) sys.hist.shift();
+        }
+        if (sysActive()) requestAnimationFrame(sysLoop); else sys.run = false;
+    }
+    function sysStart() {
+        if (!sys.run) { sys.run = true; sys.last = performance.now(); sys.frames = 0; requestAnimationFrame(sysLoop); }
+        if (!sys.loaded) {
+            sys.loaded = true;
+            try {
+                var cv = document.createElement('canvas'), gl = cv.getContext('webgl') || cv.getContext('experimental-webgl');
+                var ext = gl && gl.getExtension('WEBGL_debug_renderer_info');
+                var raw = ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : (gl ? gl.getParameter(gl.RENDERER) : '');
+                var m = /ANGLE \((.*)\)$/.exec(raw || ''), name = raw || 'Unknown';
+                if (m) { var parts = m[1].split(', '); name = parts.length > 1 ? parts[1] : parts[0]; }
+                name = name.replace(/\s*(Direct3D\d*|OpenGL).*$/i, '').replace(/\s*vs_\d_\d.*$/i, '').replace(/\(0x[0-9a-f]+\)/ig, '').trim();
+                sys.gpu = name || 'Unknown';
+            } catch (e) { sys.gpu = 'Unknown'; }
+            try { if (navigator.getBattery) navigator.getBattery().then(function (b) { sys.bat = b; }); } catch (e) {}
+        }
+    }
+    var SYS_ROWS = [['fps', 'FPS'], ['frame', 'Frame time'], ['lag', 'Main thread'], ['mem', 'Memory'], ['cpu', 'CPU'], ['gpu', 'GPU'], ['bat', 'Battery'], ['net', 'Network'], ['scr', 'Screen'], ['up', 'Uptime']];
+    function sysValue(k) {
+        var n;
+        if (k === 'fps') return String(sys.fps || '--');
+        if (k === 'frame') return sys.fps ? (1000 / sys.fps).toFixed(1) + ' ms' : '--';
+        if (k === 'lag') return sys.lag + ' ms';
+        if (k === 'mem') {
+            var pm = performance.memory, dm = navigator.deviceMemory;
+            if (pm) return Math.round(pm.usedJSHeapSize / 1048576) + ' MB used' + (dm ? ' of ' + dm + '+ GB' : '');
+            return dm ? dm + '+ GB' : 'n/a';
+        }
+        if (k === 'cpu') return navigator.hardwareConcurrency ? navigator.hardwareConcurrency + ' threads' : 'n/a';
+        if (k === 'gpu') return sys.gpu || '...';
+        if (k === 'bat') return sys.bat ? Math.round(sys.bat.level * 100) + '%' + (sys.bat.charging ? ' charging' : '') : 'n/a';
+        if (k === 'net') {
+            var c = navigator.connection; if (!c) return navigator.onLine ? 'online' : 'offline';
+            return (navigator.onLine ? '' : 'offline ') + (c.effectiveType || '').toUpperCase() + (c.downlink ? ' ' + c.downlink + ' Mbps' : '') + (c.rtt ? ' ' + c.rtt + ' ms' : '');
+        }
+        if (k === 'scr') return window.innerWidth + '\u00D7' + window.innerHeight + ' @' + (window.devicePixelRatio || 1) + 'x';
+        if (k === 'up') { n = Math.floor(performance.now() / 1000); var hh = Math.floor(n / 3600), mm = Math.floor(n % 3600 / 60); return (hh ? hh + 'h ' : '') + mm + 'm ' + (n % 60) + 's'; }
+        return '';
+    }
+    function drawSpark(cv, hist) {
+        var cx = cv.getContext('2d'), W = cv.width, H = cv.height;
+        cx.clearRect(0, 0, W, H);
+        if (hist.length < 2) return;
+        var mx = Math.max(60, Math.max.apply(null, hist)), col = getComputedStyle(cv).color || '#fff';
+        cx.strokeStyle = col; cx.lineWidth = 2; cx.lineJoin = 'round'; cx.beginPath();
+        hist.forEach(function (v, i) { var x = i / (40 - 1) * W + (40 - hist.length) / (40 - 1) * 0, y = H - 2 - (v / mx) * (H - 4); i ? cx.lineTo(x, y) : cx.moveTo(x, y); });
+        cx.stroke();
+    }
+    function fillSys(w, body) {
+        sysStart();
+        var shown = SYS_ROWS.filter(function (r) { return w.o.show && w.o.show[r[0]]; });
+        var key = shown.map(function (r) { return r[0]; }).join(',');
+        var box = body.querySelector('.wg-sys');
+        if (!box || w._sysKey !== key) {
+            body.textContent = '';
+            box = h('div', 'wg-sys');
+            shown.forEach(function (r) {
+                var row = h('div', 'wg-sys-row' + (r[0] === 'fps' ? ' big' : '')); row.dataset.k = r[0];
+                row.appendChild(h('span', 'wg-sys-l', r[1]));
+                row.appendChild(h('span', 'wg-sys-v', ''));
+                if (r[0] === 'fps') { var cv = h('canvas', 'wg-sys-g'); cv.width = 160; cv.height = 28; row.appendChild(cv); }
+                box.appendChild(row);
+            });
+            if (!shown.length) box.appendChild(h('div', 'wg-empty', 'Pick some stats in the editor'));
+            body.appendChild(box); w._sysKey = key;
+        }
+        box.querySelectorAll('.wg-sys-row').forEach(function (row) {
+            var v = row.querySelector('.wg-sys-v'), t = sysValue(row.dataset.k);
+            if (v.textContent !== t) v.textContent = t;
+            var g = row.querySelector('canvas'); if (g) drawSpark(g, sys.hist);
+        });
+    }
+    function tickSys() {
+        var now = performance.now();
+        if (sys.tickAt) sys.lag = Math.max(0, Math.round(now - sys.tickAt - 1000));
+        sys.tickAt = now;
+        tickN2++;
+        widgets.forEach(function (w) {
+            if (w.type === 'sysinfo') fillSys(w, els[w.id] && els[w.id].querySelector('.wg-body'));
+            if (w.type === 'ticker' && tickN2 % 15 === 0) tkLoad(w, false);
+        });
+    }
+    var tickN2 = 0;
+
+    /* ---------- crypto and stock ticker ---------- */
+    var CG = { btc: 'bitcoin', eth: 'ethereum', sol: 'solana', doge: 'dogecoin', xrp: 'ripple', ada: 'cardano', bnb: 'binancecoin', ltc: 'litecoin', dot: 'polkadot', avax: 'avalanche-2', matic: 'matic-network', link: 'chainlink', shib: 'shiba-inu', trx: 'tron', atom: 'cosmos', xmr: 'monero', usdt: 'tether', usdc: 'usd-coin', ton: 'the-open-network', near: 'near', bch: 'bitcoin-cash', xlm: 'stellar', uni: 'uniswap', etc: 'ethereum-classic', pepe: 'pepe', sui: 'sui', apt: 'aptos', arb: 'arbitrum', op: 'optimism', fil: 'filecoin', hbar: 'hedera-hashgraph', algo: 'algorand', icp: 'internet-computer', vet: 'vechain', sand: 'the-sandbox', mana: 'decentraland', cro: 'crypto-com-chain', aave: 'aave', xtz: 'tezos', eos: 'eos', theta: 'theta-token' };
+    function tkParse(o) {
+        return (o.symbols || '').split(/[\s,;]+/).filter(Boolean).slice(0, 12).map(function (raw) {
+            var forced = raw.charAt(0) === '$', sym = raw.replace(/^\$/, '').toUpperCase(), lc = sym.toLowerCase();
+            return CG[lc] && !forced ? { sym: sym, kind: 'c', id: CG[lc] } : { sym: sym, kind: 's' };
+        });
+    }
+    function tkLoad(w, force) {
+        var o = w.o;
+        if (w._tkBusy) return;
+        if (!force && o.cache && Date.now() - o.cache.t < 55000) return;
+        if (!force && w._tkRetry && Date.now() < w._tkRetry) return;
+        var items = tkParse(o); if (!items.length) { o.cache = null; fillContent(w); return; }
+        w._tkBusy = true;
+        var data = {}, jobs = [], coins = items.filter(function (i) { return i.kind === 'c'; });
+        if (coins.length) {
+            var ids = coins.map(function (c) { return c.id; }).join(',');
+            jobs.push(fetch('https://api.coingecko.com/api/v3/simple/price?vs_currencies=usd&include_24hr_change=true&ids=' + encodeURIComponent(ids))
+                .then(function (r) { if (!r.ok) throw new Error('http'); return r.json(); })
+                .then(function (j) { coins.forEach(function (c) { if (j[c.id]) data[c.sym] = { p: j[c.id].usd, c: j[c.id].usd_24h_change }; }); }));
+        }
+        if (o.key) items.filter(function (i) { return i.kind === 's'; }).forEach(function (st) {
+            jobs.push(fetch('https://finnhub.io/api/v1/quote?symbol=' + encodeURIComponent(st.sym) + '&token=' + encodeURIComponent(o.key))
+                .then(function (r) { if (!r.ok) throw new Error('http'); return r.json(); })
+                .then(function (j) { if (j && j.c) data[st.sym] = { p: j.c, c: j.dp }; }));
+        });
+        Promise.all(jobs.map(function (p) { return p.catch(function () { w._tkErr = true; }); })).then(function () {
+            if (Object.keys(data).length) { o.cache = { t: Date.now(), data: data }; w._tkErr = false; save(); w._tkRetry = 0; }
+            else w._tkRetry = Date.now() + 60000;
+        }).then(function () { w._tkBusy = false; if (els[w.id]) fillContent(w); });
+    }
+    function tkPrice(p) {
+        if (p >= 1000) return '$' + Math.round(p).toLocaleString();
+        if (p >= 1) return '$' + p.toFixed(2);
+        return '$' + parseFloat(p.toPrecision(3));
+    }
+    function fillTicker(w, body) {
+        var o = w.o, items = tkParse(o);
+        var box = body.querySelector('.wg-tk');
+        if (!box) {
+            body.textContent = ''; box = h('div', 'wg-tk');
+            var head = h('div', 'wg-tk-head'); head.appendChild(h('span', 'wg-tk-title', 'Markets')); head.appendChild(h('span', 'wg-tk-time', ''));
+            head.title = 'Click to refresh'; head.onclick = function () { tkLoad(w, true); };
+            box.appendChild(head); box.appendChild(h('div', 'wg-tk-list')); body.appendChild(box);
+            setTimeout(function () { tkLoad(w, false); }, 50);
+        }
+        var list = box.querySelector('.wg-tk-list'); list.textContent = '';
+        var cache = o.cache && o.cache.data || {};
+        items.forEach(function (it) {
+            var d = cache[it.sym], row = h('div', 'wg-tk-row');
+            row.appendChild(h('span', 'wg-tk-sym', it.sym));
+            if (d) {
+                row.appendChild(h('span', 'wg-tk-p', tkPrice(d.p)));
+                var ch = d.c, up = ch >= 0;
+                row.appendChild(h('span', 'wg-tk-c ' + (up ? 'up' : 'down'), ch == null || isNaN(ch) ? '' : (up ? '\u25B2 ' : '\u25BC ') + Math.abs(ch).toFixed(2) + '%'));
+            } else row.appendChild(h('span', 'wg-tk-p wg-tk-na', it.kind === 's' && !o.key ? 'needs key' : (w._tkBusy ? '...' : '--')));
+            list.appendChild(row);
+        });
+        if (!items.length) list.appendChild(h('div', 'wg-empty', 'Add symbols in the editor'));
+        var tm = box.querySelector('.wg-tk-time');
+        tm.textContent = w._tkErr && !o.cache ? 'offline' : (o.cache ? new Date(o.cache.t).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : '');
+    }
+
     /* ---------- widget element ---------- */
     function applyLook(w) {
         var el = els[w.id];
@@ -580,6 +904,9 @@
         if (type === 'calendar') { o.monday = false; }
         if (type === 'text') { o.text = 'Hello \u{1F44B}'; o.size = 24; o.align = 'left'; o.bold = true; o.autofit = true; }
         if (type === 'timer') { o.mode = 'timer'; o.minutes = 10; o.workMin = 25; o.breakMin = 5; o.sound = true; o.run = null; }
+        if (type === 'calc') { o.bg = 'glass'; }
+        if (type === 'sysinfo') { o.show = { fps: true, frame: true, lag: true, mem: true, cpu: true, gpu: true, bat: true, net: true, scr: false, up: false }; }
+        if (type === 'ticker') { o.symbols = 'btc, eth, sol, doge'; o.key = ''; o.cache = null; }
         if (type === 'weather') { o.city = ''; o.lat = null; o.lon = null; o.unit = ''; o.cache = null; }
         if (type === 'image') { o.fit = 'cover'; o.url = ''; o.hasImage = false; o.bg = 'none'; o.radius = 18; }
         return o;
@@ -660,7 +987,7 @@
                 e.stopPropagation();
                 closePopups();
                 var w = addWidget(type, lastCtx.x, lastCtx.y);
-                if (w && (type === 'image' || type === 'text' || type === 'weather')) openEditor(w.id);
+                if (w && (type === 'image' || type === 'text' || type === 'weather' || type === 'ticker')) openEditor(w.id);
             };
             grid.appendChild(b);
         });
@@ -738,9 +1065,16 @@
         } else if (w.type === 'calendar') {
             body.appendChild(row('Week starts Monday', checkbox(o.monday, function (v) { o.monday = v; changed(w); })));
         } else if (w.type === 'text') {
+            body.appendChild(row('Style', select({ text: 'Plain text', check: 'Checklist', bullets: 'Bullet list' }, o.mode || 'text', function (v) {
+                var old = o.mode || 'text'; o.mode = v;
+                if (v === 'check' && old !== 'check') o.text = (o.text || '').split('\n').filter(function (l) { return l.trim(); }).map(function (l) { return /^\[( |x|X)\]/.test(l) ? l : '[ ] ' + l; }).join('\n');
+                if (v !== 'check' && old === 'check') o.text = (o.text || '').split('\n').map(function (l) { return l.replace(/^\[( |x|X)\]\s?/, ''); }).join('\n');
+                changed(w); openEditor(w.id);
+            })));
             var ta = h('textarea'); ta.rows = 4; ta.maxLength = 2000; ta.value = o.text || '';
+            if ((o.mode || 'text') !== 'text') ta.placeholder = 'One item per line' + (o.mode === 'check' ? '. Start with [x] for done.' : '.');
             ta.oninput = function () { o.text = ta.value; changed(w); };
-            body.appendChild(row('Text', ta));
+            body.appendChild(row((o.mode || 'text') === 'text' ? 'Text' : 'Items', ta));
             var sizeRange = range(10, 96, o.size || 24, function (v) { o.size = v; changed(w); });
             sizeRange.disabled = o.autofit !== false;
             body.appendChild(row('Fit text to widget', checkbox(o.autofit !== false, function (v) { o.autofit = v; sizeRange.disabled = v; changed(w); })));
@@ -782,6 +1116,20 @@
             body.appendChild(status);
             body.appendChild(row('Units', select({ '': 'Automatic', f: 'Fahrenheit', c: 'Celsius' }, o.unit || '', function (v) { o.unit = v; o.cache = null; changed(w); wxLoad(w, true); })));
             setTimeout(function () { if (o.lat == null) city.focus(); }, 30);
+        } else if (w.type === 'sysinfo') {
+            var labels = { fps: 'FPS (with graph)', frame: 'Frame time', lag: 'Main thread lag', mem: 'Memory', cpu: 'CPU cores', gpu: 'GPU name', bat: 'Battery', net: 'Network', scr: 'Screen size', up: 'Uptime' };
+            Object.keys(labels).forEach(function (k) {
+                body.appendChild(row(labels[k], checkbox(o.show[k], function (v) { o.show[k] = v; w._sysKey = ''; changed(w); })));
+            });
+            body.appendChild(h('div', 'wg-ed-note', 'Browsers do not share real GPU or CPU load or temperature, so this shows what they do share.'));
+        } else if (w.type === 'ticker') {
+            var sy = h('input'); sy.type = 'text'; sy.maxLength = 120; sy.placeholder = 'btc, eth, sol, AAPL'; sy.value = o.symbols || '';
+            sy.onchange = function () { o.symbols = sy.value; o.cache = null; changed(w); tkLoad(w, true); };
+            body.appendChild(row('Symbols', sy));
+            var ky = h('input'); ky.type = 'password'; ky.maxLength = 80; ky.placeholder = 'optional, for stocks'; ky.value = o.key || '';
+            ky.onchange = function () { o.key = ky.value.trim(); o.cache = null; changed(w); tkLoad(w, true); };
+            body.appendChild(row('Stock key', ky));
+            body.appendChild(h('div', 'wg-ed-note', 'Crypto works as is (btc, eth, sol, doge, xrp, ada and more). Stocks need a free key from finnhub.io. Put a $ in front of a stock that looks like a coin, like $LINK.'));
         } else if (w.type === 'image') {
             var file = h('input'); file.type = 'file'; file.accept = 'image/*'; file.hidden = true;
             var pick = h('button', 'wg-ed-btn', o.hasImage || o.url ? 'Change image\u2026' : 'Choose image\u2026'); pick.type = 'button';
@@ -900,6 +1248,7 @@
         });
         setInterval(tick, 1000);
         setInterval(tickTimers, 200);
+        setInterval(tickSys, 1000);
     }
 
     window.Widgets = {

@@ -1293,7 +1293,7 @@ html[data-theme="light"] .widget.wg-bg-none { text-shadow: 0 1px 8px rgba(255,25
 .wg-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 0; font-size: 14px; font-weight: 600; }
 .wg-row-wide { display: block; }
 .wg-row-label { flex: none; opacity: 0.85; }
-.wg-row input[type="text"], .wg-row select, .wg-row textarea, .wg-row input[type="number"] {
+.wg-row input[type="text"], .wg-row input[type="password"], .wg-row select, .wg-row textarea, .wg-row input[type="number"] {
     background: rgba(127,127,127,0.16); border: 1px solid var(--hairline); border-radius: 9px; color: inherit; font: inherit; font-size: 14px; padding: 7px 10px; min-width: 0; }
 .wg-row select option { color: #111; }
 .wg-row textarea { width: 100%; resize: vertical; }
@@ -1633,3 +1633,57 @@ html.cc-idle #cc-dot, html.cc-idle #cc-ring, html.cc-idle #cc-shape { opacity: 0
 /* taskbar: icons slide aside while you drag one to a new spot */
 #dock-container.dock-reordering .dock-item { transition: translate .28s cubic-bezier(.2,.8,.2,1), background .2s !important; transform: none !important; }
 #dock-container.dock-reordering .dock-item:hover { background: transparent; }
+
+/* ---- Text widget: checklist and bullet list ---- */
+.wg-text.wg-listmode { white-space: normal; overflow: auto; }
+.wg-li { display: flex; align-items: flex-start; gap: .45em; padding: .12em 0; line-height: 1.2; }
+.wg-li-t { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.wg-li.done .wg-li-t { opacity: .45; text-decoration: line-through; }
+.wg-dot { opacity: .6; width: .7em; text-align: center; flex: none; }
+.wg-cb { flex: none; width: 1em; height: 1em; margin-top: .12em; border-radius: .28em; border: 2px solid currentColor; background: transparent; color: inherit; cursor: pointer; padding: 0; opacity: .75; position: relative; }
+.wg-cb:hover { opacity: 1; }
+.wg-cb.on { background: currentColor; }
+.wg-cb.on::after { content: ''; position: absolute; left: 28%; top: 6%; width: 28%; height: 56%; border: solid #111; border-width: 0 2px 2px 0; transform: rotate(45deg); }
+.wg-lx { flex: none; border: 0; background: transparent; color: inherit; opacity: 0; font-size: .6em; cursor: pointer; padding: .2em .3em; }
+.wg-li:hover .wg-lx { opacity: .55; }
+.wg-lx:hover { opacity: 1 !important; }
+.wg-add { width: 100%; box-sizing: border-box; margin-top: .3em; background: transparent; border: 0; border-bottom: 1px dashed rgba(128,128,128,.5); color: inherit; font: inherit; font-size: .72em; padding: .25em 0; outline: none; opacity: .7; }
+.wg-add:focus { opacity: 1; border-bottom-style: solid; }
+.wg-add::placeholder { color: inherit; opacity: .5; }
+
+/* ---- Calculator widget ---- */
+.wg-calc { height: 100%; display: flex; flex-direction: column; gap: min(8px, 2.5cqmin); padding: min(10px, 3.5cqmin); box-sizing: border-box; font-family: var(--font-main); }
+.wg-c-disp { flex: 0 0 24%; display: flex; flex-direction: column; justify-content: flex-end; align-items: flex-end; padding: 0 min(6px, 2cqw); min-height: 0; overflow: hidden; }
+.wg-c-expr { font-size: clamp(10px, 5.5cqw, 15px); opacity: .55; white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis; direction: rtl; min-height: 1.2em; }
+.wg-c-res { font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; font-size: min(15cqh, calc(88cqw / (var(--len, 6) * 0.6))); line-height: 1.1; }
+.wg-c-grid { flex: 1; display: grid; grid-template-columns: repeat(4, 1fr); grid-template-rows: repeat(5, 1fr); gap: min(6px, 2cqmin); min-height: 0; }
+.wg-c-key { border: 0; border-radius: min(12px, 4cqmin); background: rgba(128,128,128,.2); color: inherit; font: 600 min(5.2cqh, 7.5cqw) var(--font-main); cursor: pointer; padding: 0; transition: background .12s, transform .08s; }
+.wg-c-key:hover { background: rgba(128,128,128,.34); }
+.wg-c-key:active { transform: scale(.94); }
+.wg-c-key.fn { background: rgba(128,128,128,.34); }
+.wg-c-key.op { background: rgba(128,128,128,.46); }
+.wg-c-key.eq { background: #fff; color: #000; }
+.wg-c-key.eq:hover { background: #e8e8e8; }
+
+/* ---- System stats widget ---- */
+.wg-sys { height: 100%; box-sizing: border-box; padding: min(12px, 4cqmin) min(14px, 5cqw); overflow: auto; display: flex; flex-direction: column; gap: 6px; font-family: var(--font-main); }
+.wg-sys-row { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; font-size: 13px; flex-wrap: wrap; }
+.wg-sys-l { opacity: .55; font-weight: 600; letter-spacing: .05em; text-transform: uppercase; font-size: 11px; flex: none; }
+.wg-sys-v { font-weight: 700; font-variant-numeric: tabular-nums; text-align: right; min-width: 0; overflow-wrap: anywhere; }
+.wg-sys-row.big .wg-sys-v { font-size: 30px; line-height: 1; }
+.wg-sys-g { width: 100%; height: 28px; opacity: .85; flex-basis: 100%; }
+
+/* ---- Crypto and stock ticker ---- */
+.wg-tk { height: 100%; box-sizing: border-box; padding: min(12px, 4cqmin) min(14px, 5cqw); display: flex; flex-direction: column; gap: 6px; font-family: var(--font-main); }
+.wg-tk-head { display: flex; justify-content: space-between; align-items: baseline; cursor: pointer; flex: none; }
+.wg-tk-title { font-weight: 700; font-size: 11px; letter-spacing: .12em; text-transform: uppercase; opacity: .6; }
+.wg-tk-time { font-size: 11px; opacity: .45; }
+.wg-tk-list { flex: 1; overflow: auto; display: flex; flex-direction: column; gap: 2px; min-height: 0; }
+.wg-tk-row { display: flex; align-items: baseline; gap: 10px; padding: 5px 0; border-bottom: 1px solid rgba(128,128,128,.18); font-size: 14px; }
+.wg-tk-row:last-child { border-bottom: 0; }
+.wg-tk-sym { font-weight: 700; flex: 1; letter-spacing: .03em; }
+.wg-tk-p { font-weight: 600; font-variant-numeric: tabular-nums; }
+.wg-tk-na { opacity: .45; font-weight: 500; font-size: 12px; }
+.wg-tk-c { font-size: 12px; font-weight: 700; min-width: 66px; text-align: right; font-variant-numeric: tabular-nums; }
+.wg-tk-c.up { color: #4cd964; }
+.wg-tk-c.down { color: #ff6b6b; }
