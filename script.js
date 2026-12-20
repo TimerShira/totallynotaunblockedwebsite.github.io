@@ -948,6 +948,15 @@ function openWindow(id) {
                         .ed-sw { width: 20px; height: 20px; border-radius: 5px; border: 1px solid var(--hair); cursor: pointer; padding: 0; }
                         .ed-prev { display: inline-flex; align-items: center; justify-content: center; width: 56px; height: 56px; border-radius: 8px; border: 1px solid var(--hair); background: repeating-conic-gradient(#555 0 25%, #333 0 50%) 0 0 / 12px 12px; }
                         #ed-prev { width: 48px; height: 48px; image-rendering: pixelated; }
+                        .ed-libhead { margin: 16px 0 8px; font-weight: 700; font-size: 13px; letter-spacing: 1px; text-transform: uppercase; color: #8d8d99; }
+                        .ed-list { display: flex; flex-wrap: wrap; gap: 10px; }
+                        .ed-item { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border: 1px solid var(--hair); border-radius: 10px; background: rgba(0,0,0,0.2); }
+                        .ed-item.cur { border-color: #fff; }
+                        .ed-item img { width: 36px; height: 36px; image-rendering: pixelated; background: repeating-conic-gradient(#555 0 25%, #333 0 50%) 0 0 / 9px 9px; border-radius: 6px; }
+                        .ed-item b { font-size: 14px; display: block; max-width: 110px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+                        .ed-item .ed-tools { gap: 4px; }
+                        .ed-item .mini-btn { padding: 3px 8px; font-size: 12px; }
+                        .ed-empty { color: #8d8d99; font-size: 13px; }
                         .ed-save { background: #fff; color: #000; }
                         .ed-msg { color: #a8a8b3; font-size: 12px; min-height: 16px; }
                         html[data-theme="light"] input[type="range"] { accent-color: #14141a; }
@@ -1088,9 +1097,15 @@ function openWindow(id) {
                                 <div class="ed-tools">
                                     <button type="button" class="mini-btn ed-save" id="ed-save">Save and use</button>
                                 </div>
+                                <div class="ed-tools">
+                                    <input type="text" id="ed-name" maxlength="24" placeholder="Name this cursor" style="width:150px">
+                                    <button type="button" class="mini-btn" id="ed-lib">Add to my cursors</button>
+                                </div>
                                 <small id="ed-msg" class="ed-msg"></small>
                             </div>
                         </div>
+                        <div class="ed-libhead">My cursors</div>
+                        <div id="ed-list" class="ed-list"></div>
                     </div>
                     <div class="setting-card">
                         <div class="setting-text"><b>Cursor Trail</b><small>Clones, comet, rainbow, sparkles and more</small></div>
@@ -1277,16 +1292,53 @@ function openWindow(id) {
                                 };
                                 im.src = url; fileEl.value = '';
                             };
-                            document.getElementById('ed-save').onclick = function() {
+                            function payload() {
                                 var t = document.createElement('canvas'); t.width = N; t.height = N; var tc = t.getContext('2d');
                                 for (var y = 0; y < N; y++) for (var x = 0; x < N; x++) { var g = grid[y * N + x]; if (g) { tc.fillStyle = g; tc.fillRect(x, y, 1, 1); } }
-                                var any = grid.some(function(g) { return !!g; });
-                                if (!any) { msg.textContent = 'Draw something first.'; return; }
-                                window.parent.updateSysSetting('cursorCustom', { img: t.toDataURL('image/png'), hx: (hot.x + 0.5) / N, hy: (hot.y + 0.5) / N, grid: grid.slice(), v: Date.now() });
+                                if (!grid.some(function(g) { return !!g; })) { msg.textContent = 'Draw something first.'; return null; }
+                                return { img: t.toDataURL('image/png'), hx: (hot.x + 0.5) / N, hy: (hot.y + 0.5) / N, grid: grid.slice(), v: Date.now() };
+                            }
+                            function useIt(pl) {
+                                window.parent.updateSysSetting('cursorCustom', { img: pl.img, hx: pl.hx, hy: pl.hy, grid: pl.grid, v: Date.now() });
                                 window.parent.updateSysSetting('cursorStyle', 'custom');
                                 document.getElementById('cur-style').value = 'custom';
+                            }
+                            document.getElementById('ed-save').onclick = function() {
+                                var pl = payload(); if (!pl) return;
+                                useIt(pl);
                                 msg.textContent = 'Saved. Your cursor is on. The red square is where it clicks.';
                             };
+                            // ---- library of named cursors ----
+                            var lib = (prefs.cursorLib || []).slice(), armed = -1, nameEl = document.getElementById('ed-name');
+                            function saveLib() { window.parent.updateSysSetting('cursorLib', lib.slice()); }
+                            function renderLib() {
+                                var box = document.getElementById('ed-list'); box.innerHTML = '';
+                                if (!lib.length) { box.innerHTML = '<span class="ed-empty">Nothing saved yet. Draw one, name it and press Add to my cursors.</span>'; return; }
+                                var curImg = window.parent.sysConfig.cursorCustom && window.parent.sysConfig.cursorCustom.img;
+                                lib.forEach(function(it, i) {
+                                    var d = document.createElement('div'); d.className = 'ed-item' + (curImg === it.img && window.parent.sysConfig.cursorStyle === 'custom' ? ' cur' : '');
+                                    var im = document.createElement('img'); im.src = it.img; d.appendChild(im);
+                                    var mid = document.createElement('div'); var nm = document.createElement('b'); nm.textContent = it.name; mid.appendChild(nm);
+                                    var bt = document.createElement('div'); bt.className = 'ed-tools';
+                                    function btn(t, fn) { var b = document.createElement('button'); b.type = 'button'; b.className = 'mini-btn'; b.textContent = t; b.onclick = fn; bt.appendChild(b); return b; }
+                                    btn('Use', function() { useIt(it); renderLib(); });
+                                    btn('Edit', function() { grid = it.grid.slice(); hot = { x: Math.floor(it.hx * N), y: Math.floor(it.hy * N) }; nameEl.value = it.name; undo = []; draw(); msg.textContent = 'Loaded ' + it.name + '. Change it, then Add to my cursors with the same name to replace it.'; });
+                                    btn(armed === i ? 'Sure?' : 'Delete', function() {
+                                        if (armed !== i) { armed = i; renderLib(); return; }
+                                        armed = -1; lib.splice(i, 1); saveLib(); renderLib();
+                                    });
+                                    mid.appendChild(bt); d.appendChild(mid); box.appendChild(d);
+                                });
+                            }
+                            document.getElementById('ed-lib').onclick = function() {
+                                var nm = nameEl.value.trim(); if (!nm) { msg.textContent = 'Give it a name first.'; nameEl.focus(); return; }
+                                var pl = payload(); if (!pl) return;
+                                pl.name = nm; var at = -1;
+                                lib.forEach(function(x, i) { if (x.name.toLowerCase() === nm.toLowerCase()) at = i; });
+                                if (at >= 0) lib[at] = pl; else lib.push(pl);
+                                saveLib(); armed = -1; renderLib(); msg.textContent = (at >= 0 ? 'Updated ' : 'Added ') + nm + '.';
+                            };
+                            renderLib();
                             draw();
                         })();
                         document.getElementById('chk-idle').checked = prefs.idleLock;
