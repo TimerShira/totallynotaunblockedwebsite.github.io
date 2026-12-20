@@ -936,7 +936,9 @@ function openWindow(id) {
                         .mini-btn:hover { background: rgba(255,255,255,0.25); }
                         .group { cursor: pointer; user-select: none; display: flex; align-items: center; gap: 8px; }
                         .group:hover { color: #fff; }
-                        .group-body { transition: max-height .3s ease, opacity .25s ease; }
+                        .group-body { transition: max-height .3s ease, opacity .25s ease; display: flex; flex-direction: column; gap: 14px; padding: 2px 0 10px; }
+                        .group-body > .setting-card { margin-bottom: 0; padding: 16px 20px; }
+                        .group-body > .setting-card .setting-text small { margin-top: 2px; }
                         .group .chev { display: inline-block; transition: transform .2s; font-size: 12px; }
                         .group.folded .chev { transform: rotate(-90deg); }
                         .mini-btn.on { background: #fff; color: #000; }
@@ -1156,6 +1158,7 @@ function openWindow(id) {
                         <div class="setting-text"><b>Effect Amount</b><small>How much of it there is</small></div>
                         <input type="range" id="vb-amt" min="5" max="100" step="1" oninput="window.parent.updateSysSetting('vibeFxAmount',+this.value)">
                     </div>
+                    <div class="setting-card">
                         <div class="setting-text"><b>Wallpaper Parallax</b><small>The wallpaper slowly shifts as you move the mouse</small></div>
                         <label class="switch"><input type="checkbox" id="vb-par" onchange="window.parent.updateSysSetting('vibeParallax',this.checked)"><span class="slider"></span></label>
                     </div>
