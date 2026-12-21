@@ -2012,6 +2012,7 @@ var DragSystem = {
         let dy = Math.abs(e.clientY - this.startPos.y);
         
         if(dx > 3 || dy > 3) {
+            if(!this.dragging) document.body.classList.add('is-dragging');   // iframes must not swallow the mouse mid-drag
             this.dragging = true; this.isDragMove = true;
             if(this.sourceType === 'desktop' || this.sourceType === 'drawer' || this.sourceType === 'dock' || this.sourceType === 'folder') {
                 if(this.sourceType === 'drawer') toggleAppDrawer();
@@ -2025,8 +2026,7 @@ var DragSystem = {
                 }
                 if(this.sourceType === 'dock') this.dockPreview(e.clientX, e.clientY);
                 this.proxy.style.display = 'block';
-                this.proxy.style.left = (e.clientX - 25) + 'px';
-                this.proxy.style.top = (e.clientY - 25) + 'px';
+                this.proxy.style.transform = 'translate3d(' + (e.clientX - 25) + 'px,' + (e.clientY - 25) + 'px,0)';
                 
                 if(this.sourceType === 'drawer' || this.sourceType === 'dock' || this.sourceType === 'folder') {
                     if(APPS[this.appId]) this.pImg.src = APPS[this.appId].icon;
@@ -2184,6 +2184,7 @@ var DragSystem = {
         if(this.sourceType === 'dock') this.dockPreviewClear();
         this.folderClosed = false;
         this.dragging = false;
+        document.body.classList.remove('is-dragging');
         if(this.sourceEl) this.sourceEl.style.opacity = '1';
         this.sourceEl = null;
         this.proxy.style.display = 'none';

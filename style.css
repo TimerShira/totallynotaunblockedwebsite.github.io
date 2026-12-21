@@ -1841,3 +1841,9 @@ html[data-theme="light"] .wg-gal-ic { background: #eee; }
 #wallpaper-menu[open], #widget-gallery[open] { will-change: transform, opacity; backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }
 #wallpaper-menu[open] { background: #131316 !important; }
 .wp-card { contain: layout paint; }
+
+/* Dragging: iframes would swallow mouse moves/ups; keep drags smooth over open apps */
+#drag-proxy { left: 0; top: 0; will-change: transform; }
+body.is-dragging iframe { pointer-events: none !important; }
+body.is-dragging #app-drawer { transition: none; }
+#app-drawer { -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); }
