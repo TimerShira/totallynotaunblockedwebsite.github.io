@@ -943,6 +943,7 @@ function openWindow(id) {
 
         layer.appendChild(win);
         WinChrome.attach(win, id);
+        if (id === 'settings' && window.WinChrome && WinChrome.setMaximized) { try { WinChrome.setMaximized(win, true, true); } catch (e) {} }
 
         if(dat.internal && id === 'settings') {
             let f = document.getElementById('frame-' + id);
@@ -1039,11 +1040,7 @@ function openWindow(id) {
                 <body>
                     <h2>SYSTEM CONFIGURATION</h2>
                     <p class="sub">Tune how TRRN-OS looks, runs and protects you.</p>
-                    <div class="group">Themes</div>
-                    <div class="setting-card ed-card">
-                        <div class="setting-text"><b>One-click looks</b><small>Sets the wallpaper, accent color, font, light or dark and the ambient effect together</small></div>
-                        <div id="th-grid" class="th-grid" style="margin-top:14px"></div>
-                    </div>
+                    <div class="group">Accent</div>
                     <div class="setting-card">
                         <div class="setting-text"><b>Accent Color</b><small>Tints toggles, highlights and focused windows</small></div>
                         <div style="display:flex;gap:8px;align-items:center"><input type="color" id="th-accent" value="#ffffff" oninput="window.parent.updateSysSetting('accent',this.value)"><button type="button" class="mini-btn" onclick="window.parent.updateSysSetting('accent','');document.getElementById('th-accent').value='#ffffff'">Reset</button></div>
@@ -1400,14 +1397,6 @@ function openWindow(id) {
                         (function() {
                             var P = window.parent, g = document.getElementById('th-grid');
                             if (prefs.accent) { document.getElementById('th-accent').value = prefs.accent; document.documentElement.style.setProperty('--accent', prefs.accent); }
-                            if (P.Themes) P.Themes.list.forEach(function(t) {
-                                var b = document.createElement('button'); b.type = 'button'; b.className = 'th-card' + (prefs.themeName === t.id ? ' cur' : '');
-                                var sw = document.createElement('span'); sw.className = 'th-sw'; sw.style.background = t.bg; var dot = document.createElement('i'); dot.style.background = t.accent; sw.appendChild(dot);
-                                var nm = document.createElement('b'); nm.textContent = t.label;
-                                b.appendChild(sw); b.appendChild(nm);
-                                b.onclick = function() { P.Themes.apply(t.id); };
-                                g.appendChild(b);
-                            });
                         })();
                         document.getElementById('wn-anim').value = prefs.winAnim;
                         document.getElementById('wn-speed').value = prefs.winSpeed;

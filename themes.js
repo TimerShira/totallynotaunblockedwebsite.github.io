@@ -121,10 +121,6 @@
             var k = findWp(a); if (!k) return { usage: 'No wallpaper called "' + a + '"' };
             return { label: 'Set wallpaper: ' + wallpaperRegistry[k].name, run: function () { setWallpaper(k, false, true); return ['Wallpaper set', wallpaperRegistry[k].name]; } };
         } },
-        { names: ['theme'], usage: 'theme <name>  (' + THEMES.map(function (t) { return t.id; }).join(', ') + ')', parse: function (a) {
-            var t = findTheme(a); if (!t) return { usage: 'theme ' + THEMES.map(function (x) { return x.id; }).join(' | ') };
-            return { label: 'Apply theme: ' + t.label, run: function () { applyThemePreset(t.id); return ['Theme applied', t.label]; } };
-        } },
         { names: ['accent'], usage: 'accent <color>  or  accent reset', parse: function (a) {
             if (!a) return { usage: 'accent <color name or #hex>  or  accent reset' };
             if (a === 'reset') return { label: 'Reset the accent color', run: function () { updateSysSetting('accent', ''); return ['Accent', 'Back to default']; } };
@@ -210,7 +206,7 @@
     /* ---------------- hook into the All Apps search box ---------------- */
     var inp, hint;
     function helpHtml() {
-        var rows = ['wallpaper <name>', 'theme <name>', 'accent <color>', 'font <style>', 'effect <name>', 'mode dark|light', 'open <app>', 'close <app>', 'pin / unpin <app>', 'add app <name> <website>', 'remove app <name>', 'add widget <type>', 'fps on|off', 'lock'];
+        var rows = ['wallpaper <name>', 'accent <color>', 'font <style>', 'effect <name>', 'mode dark|light', 'open <app>', 'close <app>', 'pin / unpin <app>', 'add app <name> <website>', 'remove app <name>', 'add widget <type>', 'fps on|off', 'lock'];
         return '<b>Type a command, then press Tab</b><br>' + rows.map(function (r) { return '<code>' + r.replace(/</g, '&lt;') + '</code>'; }).join(' ');
     }
     function updateHint(v) {

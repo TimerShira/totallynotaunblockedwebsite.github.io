@@ -1816,3 +1816,7 @@ html[data-theme="light"] #widget-gallery.wg-gallery { background: #f4f4f6; color
 html[data-theme="light"] .wg-gal-head h2, html[data-theme="light"] .wg-gal-card { color: #111; }
 html[data-theme="light"] .wg-gal-card, html[data-theme="light"] .wg-gal-chips, html[data-theme="light"] .wg-gal-q { background: #fff; border-color: #d0d0d6; color: #111; }
 html[data-theme="light"] .wg-gal-ic { background: #eee; }
+
+/* Wallpaper Protocols: same blurred full-screen backdrop and motion as the widget gallery */
+#wallpaper-menu::backdrop { background: rgba(0,0,0,.55); backdrop-filter: blur(4px); }
+#wallpaper-menu { transition: opacity .3s ease, transform .3s ease; }
