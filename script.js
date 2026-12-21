@@ -943,7 +943,6 @@ function openWindow(id) {
 
         layer.appendChild(win);
         WinChrome.attach(win, id);
-        if (id === 'terminal' && window.TerminalApp) TerminalApp.mount(document.getElementById('frame-terminal'));
         if (id === 'settings') {
             // Settings is a fixed, centered panel (not movable, resizable or maximizable) over a blurred backdrop
             win.classList.remove('maximized'); win.classList.add('win-modal');
