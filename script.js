@@ -943,7 +943,16 @@ function openWindow(id) {
 
         layer.appendChild(win);
         WinChrome.attach(win, id);
-        if (id === 'settings' && window.WinChrome && WinChrome.setMaximized) { try { WinChrome.setMaximized(win, true, true); } catch (e) {} }
+        if (id === 'terminal' && window.TerminalApp) TerminalApp.mount(document.getElementById('frame-terminal'));
+        if (id === 'settings') {
+            // Settings is a fixed, centered panel (not movable, resizable or maximizable) over a blurred backdrop
+            win.classList.remove('maximized'); win.classList.add('win-modal');
+            let wh = win.querySelector('.win-header');
+            ['pointerdown', 'dblclick'].forEach(function(ev) { wh.addEventListener(ev, function(e) { if (!e.target.closest('.win-controls')) e.stopImmediatePropagation(); }, true); });
+            let bd = document.createElement('div'); bd.id = 'settings-backdrop';
+            bd.style.zIndex = highestZ - 1; bd.onclick = function() { closeWindow('settings'); };
+            document.body.appendChild(bd); requestAnimationFrame(function() { bd.classList.add('on'); });
+        }
 
         if(dat.internal && id === 'settings') {
             let f = document.getElementById('frame-' + id);
@@ -1680,6 +1689,7 @@ function closeWindow(id) {
     if(w) {
         // fade and shrink away, then remove. It stops being 'win-<id>' right away so the app can be reopened at once.
         w.id = 'closing-' + id;
+        if (id === 'settings') { let bd = document.getElementById('settings-backdrop'); if (bd) { bd.classList.remove('on'); setTimeout(function() { bd.remove(); }, 400); } }
         w.classList.remove('active', 'focused', 'header-visible');
         w.classList.add('closing');
         setTimeout(function() { if(w.parentNode) w.remove(); }, winCloseMs());
@@ -2323,6 +2333,17 @@ function setWallpaper(k, noti=false, quiet=false) {
     updateWallpaperLoop();
     if(!quiet) openWallpaperMenu();
 }
+
+// Shared smooth close for modal dialogs: play the exit animation, then really close.
+function softCloseDialog(d) {
+    if (!d || d._closing) return;
+    d._closing = true; d.classList.add('out');
+    setTimeout(function() { d._closing = false; d.classList.remove('open', 'out'); if (d.close) { try { d.close(); } catch (e) {} } }, 320);
+}
+(function() {
+    var m = document.getElementById('wallpaper-menu');
+    if (m) m.addEventListener('cancel', function(e) { e.preventDefault(); softCloseDialog(m); });
+})();
 
 function openWallpaperMenu() {
     let m = document.getElementById('wallpaper-menu');

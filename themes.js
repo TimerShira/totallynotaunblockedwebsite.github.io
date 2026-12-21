@@ -1,5 +1,5 @@
 /* Themes (one-click looks), accent color, and typed commands for the All Apps search box.
-   Commands run when you press Tab. They only do OS things: wallpapers, apps, themes and settings. */
+   Commands are typed in the Terminal window (press Tab on the desktop). They only do OS things: wallpapers, apps, themes and settings. */
 (function () {
     var root = document.documentElement;
     function cfg() { return window.sysConfig || {}; }
@@ -203,45 +203,106 @@
         return null;
     }
 
-    /* ---------------- hook into the All Apps search box ---------------- */
-    var inp, hint;
-    function helpHtml() {
-        var rows = ['wallpaper <name>', 'accent <color>', 'font <style>', 'effect <name>', 'mode dark|light', 'open <app>', 'close <app>', 'pin / unpin <app>', 'add app <name> <website>', 'remove app <name>', 'add widget <type>', 'fps on|off', 'lock'];
-        return '<b>Type a command, then press Tab</b><br>' + rows.map(function (r) { return '<code>' + r.replace(/</g, '&lt;') + '</code>'; }).join(' ');
+    /* ---------------- terminal API (used by the Terminal window) ---------------- */
+    var HELP = [
+        ['wallpaper <name|random>', 'Change the wallpaper'],
+        ['accent <color|reset>', 'Set the accent color'],
+        ['font <style>', 'default, clean, space, mono, round, robot, serif'],
+        ['effect <name>', 'off, snow, rain, fireflies, dust'],
+        ['mode <dark|light|auto>', 'Switch light or dark mode'],
+        ['open <app>', 'Open an app'],
+        ['close <app|all>', 'Close an app or every window'],
+        ['pin <app>', 'Pin an app to the taskbar'],
+        ['unpin <app>', 'Remove an app from the taskbar'],
+        ['add app <name> <website>', 'Add your own app'],
+        ['remove app <name>', 'Remove an app you added'],
+        ['add widget <type>', 'Put a widget on the home screen'],
+        ['apps', 'List every app'],
+        ['fps <on|off>', 'Show or hide the FPS counter'],
+        ['lock', 'Lock the screen'],
+        ['clear', 'Clear this window'],
+        ['exit', 'Close the terminal']
+    ];
+    var VERBS = [];
+    COMMANDS.forEach(function (c) { c.names.forEach(function (n) { if (n !== '?') VERBS.push(n); }); });
+    VERBS.push('apps', 'clear', 'exit');
+    // run one line, return [{t:'text', k:'ok|err|dim|head'}]
+    function runLine(str) {
+        var s = norm(str); if (!s) return [];
+        if (s === 'apps') return appIds().map(function (i) { return { t: APPS[i].title + (APPS[i].custom ? '  (yours)' : ''), k: 'ok' }; });
+        var r = parseCommand(s);
+        if (!r) return [{ t: 'Unknown command "' + s.split(' ')[0] + '". Type help to see what you can do.', k: 'err' }];
+        if (r.help) return [{ t: 'Commands', k: 'head' }].concat(HELP.map(function (h) { return { t: h[0], d: h[1], k: 'row' }; }));
+        if (!r.run) return [{ t: r.usage || 'Incomplete command', k: 'err' }];
+        var out; try { out = r.run(); } catch (e) { return [{ t: 'Failed: ' + String(e && e.message || e), k: 'err' }]; }
+        return out ? [{ t: out[0] + (out[1] ? ': ' + out[1] : ''), k: 'ok' }] : [];
     }
-    function updateHint(v) {
-        if (!hint) return;
-        var r = parseCommand(v);
-        if (!r) { hint.className = ''; hint.innerHTML = ''; return; }
-        hint.className = 'on';
-        if (r.help) hint.innerHTML = helpHtml();
-        else if (r.run) hint.innerHTML = '<kbd>Tab</kbd> ' + r.label.replace(/&/g, '&amp;').replace(/</g, '&lt;');
-        else hint.innerHTML = '<span class="dim">' + (r.usage || '').replace(/&/g, '&amp;').replace(/</g, '&lt;') + '</span>';
+    function complete(str) {
+        var m = /^(\S*)$/.exec(str.toLowerCase()); if (!m) return str;
+        var hits = VERBS.filter(function (v) { return v.indexOf(m[1]) === 0; });
+        return hits.length === 1 ? hits[0] + ' ' : (hits.length ? commonPrefix(hits) : str);
     }
-    function execute() {
-        var r = parseCommand(inp.value); if (!r || !r.run) return false;
-        var out; try { out = r.run(); } catch (e) { out = ['Command failed', String(e && e.message || e)]; }
-        inp.value = ''; updateHint(''); if (typeof window.filterDrawer === 'function') window.filterDrawer('');
-        var dr = document.getElementById('app-drawer');
-        if (dr && dr.classList.contains('open') && typeof toggleAppDrawer === 'function') toggleAppDrawer();
-        if (out) toast(out[0], out[1]);
-        return true;
-    }
-    function init() {
-        inp = document.querySelector('.drawer-search-input'); if (!inp) return;
-        hint = document.createElement('div'); hint.id = 'cmd-hint';
-        inp.parentNode.insertAdjacentElement('afterend', hint);
-        inp.placeholder = 'Search apps, or type a command and press Tab';
-        inp.addEventListener('keydown', function (e) {
-            if (e.key === 'Tab' && !e.shiftKey && !e.ctrlKey && !e.altKey) { if (execute()) { e.preventDefault(); e.stopPropagation(); } }
-        }, true);
-        inp.addEventListener('input', function () { updateHint(inp.value); });
-        var orig = window.filterDrawer;
-        window.filterDrawer = function (v) { orig(parseCommand(v) ? '' : v); updateHint(v); };
-    }
+    function commonPrefix(a) { var p = a[0]; a.forEach(function (x) { while (x.indexOf(p) !== 0) p = p.slice(0, -1); }); return p; }
 
+    var TERM_CSS = 'html,body{margin:0;height:100%;background:rgba(8,8,10,.92);color:#d8e0d8;font:14px/1.5 "JetBrains Mono",ui-monospace,Consolas,monospace}' +
+        '#t{height:100%;overflow-y:auto;padding:14px 16px;box-sizing:border-box;cursor:text}#t::-webkit-scrollbar{width:6px}#t::-webkit-scrollbar-thumb{background:#333;border-radius:3px}' +
+        '.l{white-space:pre-wrap;word-break:break-word;min-height:1.5em}.ok{color:#cfe8cf}.err{color:#ff8a8a}.dim{color:#7d857d}.head{color:var(--a,#fff);font-weight:700;margin-top:4px}' +
+        '.row b{display:inline-block;min-width:240px;font-weight:600;color:#fff}.row i{font-style:normal;color:#8a928a}' +
+        '.p{display:flex;gap:8px}.p span{color:var(--a,#fff);font-weight:700}.p input{flex:1;background:none;border:0;outline:0;color:#fff;font:inherit;caret-color:var(--a,#fff);padding:0}';
+    var TERM_HTML = '<!DOCTYPE html><html><head><meta charset="utf-8"><style>' + TERM_CSS + '</style></head><body><div id="t"><div id="o"></div><div class="p"><span>&gt;</span><input id="i" autocomplete="off" spellcheck="false" autofocus></div></div></body></html>';
+    function mountTerminal(frame) {
+        if (!frame) return;
+        frame.srcdoc = TERM_HTML;
+        frame.addEventListener('load', function () {
+            var d = frame.contentDocument, o = d.getElementById('o'), i = d.getElementById('i'), t = d.getElementById('t');
+            var acc = getComputedStyle(root).getPropertyValue('--accent').trim(); if (acc) d.documentElement.style.setProperty('--a', acc);
+            var hist = [], hp = 0;
+            function line(txt, k, desc) {
+                var e = d.createElement('div'); e.className = 'l ' + (k || '');
+                if (k === 'row') { var b = d.createElement('b'); b.textContent = txt; var s = d.createElement('i'); s.textContent = desc; e.appendChild(b); e.appendChild(s); }
+                else e.textContent = txt;
+                o.appendChild(e);
+            }
+            line('TRRN terminal. Type help to see the commands, Tab finishes a word.', 'dim');
+            i.addEventListener('keydown', function (e) {
+                if (e.key === 'Tab') { e.preventDefault(); i.value = complete(i.value); }
+                else if (e.key === 'ArrowUp') { e.preventDefault(); if (hist.length) { hp = Math.max(0, hp - 1); i.value = hist[hp]; } }
+                else if (e.key === 'ArrowDown') { e.preventDefault(); hp = Math.min(hist.length, hp + 1); i.value = hist[hp] || ''; }
+                else if (e.key === 'Enter') {
+                    var v = i.value.trim(); i.value = '';
+                    if (!v) return;
+                    hist.push(v); hp = hist.length;
+                    line('> ' + v, 'dim');
+                    var w = v.toLowerCase();
+                    if (w === 'clear' || w === 'cls') o.textContent = '';
+                    else if (w === 'exit' || w === 'quit' || w === 'close') { setTimeout(function () { closeWindow('terminal'); }, 60); }
+                    else runLine(v).forEach(function (r) { line(r.t, r.k, r.d); });
+                    t.scrollTop = t.scrollHeight;
+                }
+            });
+            t.addEventListener('mousedown', function (e) { if (e.target !== i) setTimeout(function () { i.focus(); }, 0); });
+            i.focus();
+        });
+    }
+    function openTerminal() {
+        var w = document.getElementById('win-terminal');
+        if (!w) openWindow('terminal');
+        else { if (w.classList.contains('minimized')) toggleApp('terminal'); else focusWindow('terminal'); }
+        setTimeout(function () { var f = document.getElementById('frame-terminal'); try { f.contentDocument.getElementById('i').focus(); f.focus(); } catch (e) {} }, 120);
+    }
+    // Tab (when you are not typing somewhere) opens the terminal
+    document.addEventListener('keydown', function (e) {
+        if (e.key !== 'Tab' || e.shiftKey || e.ctrlKey || e.altKey || e.metaKey) return;
+        var a = document.activeElement, tag = a && a.tagName;
+        if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || (a && a.isContentEditable)) return;
+        if (document.querySelector('dialog[open]') || !window.isDesktopActive) return;
+        e.preventDefault(); openTerminal();
+    });
+
+    APPS.terminal = { title: 'TERMINAL', internal: true, pinned: false, icon: 'data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="#0b0b0d"/><path d="M16 22l12 10-12 10" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/><path d="M33 44h16" stroke="#fff" stroke-width="5" stroke-linecap="round"/></svg>') };
+    window.TerminalApp = { mount: mountTerminal, open: openTerminal };
     window.Themes = { list: THEMES, apply: applyThemePreset };
-    window.runCommand = function (s) { var save = inp && inp.value; if (!inp) return false; inp.value = s; var ok = execute(); if (!ok) inp.value = save; return ok; };
-    function boot() { initCustom(); applyAccent(); init(); }
+    window.runCommand = function (s) { return runLine(s); };
+    function boot() { initCustom(); applyAccent(); if (typeof populateDrawer === 'function') populateDrawer(); }
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
 })();

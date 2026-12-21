@@ -1171,7 +1171,7 @@
         if (!n) grid.appendChild(h('div', 'wg-gal-empty', 'No widgets match that.'));
         galleryEl.querySelectorAll('.wg-gal-chip').forEach(function (b) { b.classList.toggle('on', b.dataset.cat === galleryCat); });
     }
-    function closeGallery() { if (!galleryEl) return; if (galleryEl.close) galleryEl.close(); galleryEl.classList.remove('open'); }
+    function closeGallery() { if (!galleryEl) return; if (window.softCloseDialog) softCloseDialog(galleryEl); else { if (galleryEl.close) galleryEl.close(); galleryEl.classList.remove('open'); } }
     function buildGallery() {
         galleryEl = document.createElement('dialog'); galleryEl.id = 'widget-gallery'; galleryEl.className = 'wg-gallery'; galleryEl.setAttribute('aria-label', 'Add a widget');
         var head = h('header', 'wg-gal-head'); head.appendChild(h('h2', null, 'ADD A WIDGET'));
@@ -1187,7 +1187,8 @@
         bar.appendChild(chips); bar.appendChild(q); galleryEl.appendChild(bar);
         galleryEl.appendChild(h('div', 'wg-gal-grid'));
         galleryEl.addEventListener('click', function (e) { if (e.target === galleryEl) closeGallery(); });
-        galleryEl.addEventListener('close', function () { galleryEl.classList.remove('open'); });
+        galleryEl.addEventListener('close', function () { galleryEl.classList.remove('open', 'out'); });
+        galleryEl.addEventListener('cancel', function (e) { e.preventDefault(); closeGallery(); });
         document.body.appendChild(galleryEl);
     }
     function openPicker() {

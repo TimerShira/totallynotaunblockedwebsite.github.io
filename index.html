@@ -89,7 +89,7 @@
 <dialog id="wallpaper-menu" aria-label="Wallpaper Settings">
   <header class="wp-modal-header">
     <h2>WALLPAPER PROTOCOLS</h2>
-    <i class="fas fa-times close-icon" role="button" tabindex="0" onclick="var menu = document.getElementById('wallpaper-menu'); menu.classList.remove('open'); if (menu.close) { menu.close(); }"></i>
+    <i class="fas fa-times close-icon" role="button" tabindex="0" onclick="softCloseDialog(document.getElementById('wallpaper-menu'))"></i>
   </header>
   
   <div class="wp-controls-row">
