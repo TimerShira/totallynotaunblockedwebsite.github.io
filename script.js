@@ -952,6 +952,7 @@ function openWindow(id) {
             let bd = document.createElement('div'); bd.id = 'settings-backdrop';
             bd.style.zIndex = highestZ - 1; bd.onclick = function() { closeWindow('settings'); };
             document.body.appendChild(bd); requestAnimationFrame(function() { bd.classList.add('on'); });
+            syncSettingsBackdrop();
         }
 
         if(dat.internal && id === 'settings') {
@@ -2351,10 +2352,6 @@ function openWallpaperMenu() {
     let gl = document.getElementById('wp-grid-locked');
     if(!m) return;
     
-    if(m.showModal) m.showModal();
-    else m.style.display = 'flex';
-    m.classList.add('open');
-    
     gu.innerHTML = '';
     gl.innerHTML = '';
 
@@ -2377,7 +2374,7 @@ function openWallpaperMenu() {
         if(ul) {
             let mHtml = "";
             if(d.kind === 'image' || /\.(png|jpg|jpeg|gif|webp)$/i.test(d.url)) mHtml = '<img src="' + d.url + '" alt="wp">';
-            else mHtml = '<video src="' + d.url + '" preload="auto" playsinline muted loop onmouseover="this.play()" onmouseout="this.pause()"></video>';
+            else mHtml = '<video src="' + d.url + '" preload="metadata" playsinline muted loop onmouseover="this.play()" onmouseout="this.pause()"></video>';
 
             c.innerHTML = mHtml + '<div class="wp-info">' + (d.custom ? '' : d.name) + '</div>';
             if(d.custom) {
@@ -2411,6 +2408,12 @@ function openWallpaperMenu() {
         chk.checked = sysConfig.wpLoop;
         chk.onchange = e => updateSysSetting('wpLoop', e.target.checked);
     }
+    // The grid is built first, then the dialog opens, so the fade only has to paint (no layout work mid-animation)
+    requestAnimationFrame(function() {
+        if(m.showModal) { if(!m.open) m.showModal(); }
+        else m.style.display = 'flex';
+        m.classList.add('open');
+    });
 }
 
 var sInp = document.querySelector('.drawer-search-input');  // typing a wallpaper code + Enter works here
@@ -2749,4 +2752,20 @@ requestAnimationFrame(chkFps);
     document.addEventListener('pointerup', off, true);
     document.addEventListener('pointercancel', off, true);
     window.addEventListener('blur', off);
+})();
+
+
+// The blurred backdrop behind Settings only shows while the Settings window is actually open and visible
+function syncSettingsBackdrop() {
+    let w = document.getElementById('win-settings'), bd = document.getElementById('settings-backdrop');
+    let shown = !!(w && w.classList.contains('active') && !w.classList.contains('minimized') && !w.classList.contains('closing'));
+    if(bd) {
+        if(!shown) { bd.classList.remove('on'); if(!bd._rm) bd._rm = setTimeout(function() { bd.remove(); }, 400); }
+        else { clearTimeout(bd._rm); bd._rm = null; bd.classList.add('on'); }
+    }
+}
+(function() {
+    let layer = document.getElementById('windows-layer');
+    if(!layer) return;
+    new MutationObserver(syncSettingsBackdrop).observe(layer, { attributes: true, attributeFilter: ['class', 'id'], subtree: true, childList: true });
 })();
