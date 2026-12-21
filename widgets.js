@@ -18,6 +18,11 @@
         calc:     { label: 'Calculator', icon: 'fa-calculator',   w: 240, h: 330 },
         sysinfo:  { label: 'System Stats', icon: 'fa-microchip',  w: 250, h: 230 },
         ticker:   { label: 'Crypto & Stocks', icon: 'fa-chart-line', w: 260, h: 200 },
+        quote:    { label: 'Quote',      icon: 'fa-quote-left',     w: 300, h: 150 },
+        countdown:{ label: 'Countdown',  icon: 'fa-hourglass-half', w: 240, h: 150 },
+        habit:    { label: 'Habit Streak', icon: 'fa-fire',         w: 240, h: 160 },
+        dice:     { label: 'Dice & Coin', icon: 'fa-dice',          w: 160, h: 160 },
+        nowplaying:{ label: 'Now Playing', icon: 'fa-music',        w: 300, h: 110 },
         // quick-access cards (these used to be the fixed right sidebar)
         lastgame:  { label: 'Jump Back In', icon: 'fa-gamepad',      w: 300, h: 84, card: true, action: function () { if (window.launchLastPlayed) window.launchLastPlayed(); } },
         quickplay: { label: 'Quick Play',   icon: 'fa-music',        w: 300, h: 84, card: true, action: function () { if (window.resumeSpotify) window.resumeSpotify(); } },
@@ -306,6 +311,11 @@
         else if (w.type === 'calc') fillCalc(w, body);
         else if (w.type === 'sysinfo') fillSys(w, body);
         else if (w.type === 'ticker') fillTicker(w, body);
+        else if (w.type === 'quote') fillQuote(w, body);
+        else if (w.type === 'countdown') fillCountdown(w, body);
+        else if (w.type === 'habit') fillHabit(w, body);
+        else if (w.type === 'dice') fillDice(w, body);
+        else if (w.type === 'nowplaying') fillNow(w, body);
         else if (TYPES[w.type].card) fillCard(w, body);
         else fillImage(w, body);
     }
@@ -788,6 +798,159 @@
         tm.textContent = w._tkErr && !o.cache ? 'offline' : (o.cache ? new Date(o.cache.t).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : '');
     }
 
+    /* ---------- quote of the day ---------- */
+    var QUOTES = ['The secret of getting ahead is getting started. | Mark Twain', 'It always seems impossible until it is done. | Nelson Mandela', 'Well done is better than well said. | Benjamin Franklin', 'Whether you think you can or you think you cannot, you are right. | Henry Ford', 'Do what you can, with what you have, where you are. | Theodore Roosevelt', 'You miss every shot you do not take. | Wayne Gretzky', 'Small steps every day. ', 'Done is better than perfect. ', 'The best time to start was yesterday. The next best time is now. ', 'Stay curious. '];
+    function fillQuote(w, body) {
+        var o = w.o, list = (o.quotes || '').split('\n').filter(function (l) { return l.trim(); });
+        var box = body.querySelector('.wg-q');
+        if (!box) {
+            body.textContent = ''; box = h('div', 'wg-q'); box.appendChild(h('div', 'wg-q-t')); box.appendChild(h('div', 'wg-q-a'));
+            body.appendChild(box);
+            w._tap = function () { if (o.daily === false) { o.idx = (o.idx || 0) + 1; save(); fillQuote(w, body); } };
+        }
+        var pick = '';
+        if (list.length) {
+            var d = new Date(), day = Math.floor((d.getTime() - d.getTimezoneOffset() * 60000) / 864e5);
+            pick = list[(o.daily === false ? (o.idx || 0) : day) % list.length];
+        }
+        var parts = pick.split('|'), q = (parts[0] || '').trim(), a = (parts[1] || '').trim();
+        var t = box.querySelector('.wg-q-t'), au = box.querySelector('.wg-q-a');
+        t.textContent = q ? '\u201C' + q + '\u201D' : 'Add some quotes in the editor';
+        au.textContent = a ? '\u2014 ' + a : '';
+        // longer quotes get smaller text so they still fit
+        t.style.fontSize = (q.length > 110 ? 0.72 : q.length > 70 ? 0.86 : q.length > 40 ? 1 : 1.18) + 'em';
+    }
+
+    /* ---------- countdown ---------- */
+    function fillCountdown(w, body) {
+        var o = w.o, box = body.querySelector('.wg-cd');
+        if (!box) {
+            body.textContent = ''; box = h('div', 'wg-cd');
+            box.appendChild(h('div', 'wg-cd-n')); box.appendChild(h('div', 'wg-cd-l')); box.appendChild(h('div', 'wg-cd-t'));
+            body.appendChild(box);
+        }
+        var n = box.querySelector('.wg-cd-n'), l = box.querySelector('.wg-cd-l'), t = box.querySelector('.wg-cd-t');
+        var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(o.date || '');
+        if (!m) { n.textContent = '--'; l.textContent = 'Pick a date in the editor'; t.textContent = ''; return; }
+        var target = new Date(+m[1], +m[2] - 1, +m[3], 0, 0, 0), now = new Date();
+        var today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+        var days = Math.round((target - today) / 864e5), name = o.title || 'Countdown';
+        if (days > 0) {
+            n.textContent = String(days); l.textContent = (days === 1 ? 'day until ' : 'days until ') + name;
+            var ms = target - now, hh = Math.floor(ms / 36e5) % 24, mm = Math.floor(ms / 6e4) % 60, ss = Math.floor(ms / 1000) % 60;
+            t.textContent = ('0' + hh).slice(-2) + ':' + ('0' + mm).slice(-2) + ':' + ('0' + ss).slice(-2) + ' left today';
+            t.textContent = ('0' + hh).slice(-2) + 'h ' + ('0' + mm).slice(-2) + 'm ' + ('0' + ss).slice(-2) + 's';
+        } else if (days === 0) { n.textContent = 'Today'; l.textContent = name; t.textContent = ''; }
+        else { n.textContent = String(-days); l.textContent = (days === -1 ? 'day since ' : 'days since ') + name; t.textContent = ''; }
+    }
+
+    /* ---------- habit streak ---------- */
+    function dayKey(d) { return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
+    function streakOf(days) {
+        var set = {}; days.forEach(function (k) { set[k] = 1; });
+        var d = new Date(), n = 0;
+        if (!set[dayKey(d)]) d.setDate(d.getDate() - 1);   // today not done yet does not break it
+        while (set[dayKey(d)]) { n++; d.setDate(d.getDate() - 1); }
+        return n;
+    }
+    function fillHabit(w, body) {
+        var o = w.o; if (!o.days) o.days = [];
+        body.textContent = '';
+        var box = h('div', 'wg-hb'), set = {}; o.days.forEach(function (k) { set[k] = 1; });
+        var top = h('div', 'wg-hb-top');
+        top.appendChild(h('span', 'wg-hb-n', String(streakOf(o.days))));
+        top.appendChild(h('span', 'wg-hb-l', streakOf(o.days) === 1 ? 'day streak' : 'day streak'));
+        box.appendChild(top); box.appendChild(h('div', 'wg-hb-t', o.title || 'Habit'));
+        var dots = h('div', 'wg-hb-dots'), d = new Date(); d.setDate(d.getDate() - 6);
+        for (var i = 0; i < 7; i++) {
+            var k = dayKey(d), dot = h('span', 'wg-hb-dot' + (set[k] ? ' on' : '') + (i === 6 ? ' today' : ''));
+            dot.title = k; dots.appendChild(dot); d.setDate(d.getDate() + 1);
+        }
+        box.appendChild(dots);
+        var tk = dayKey(new Date()), done = !!set[tk];
+        var b = h('button', 'wg-hb-b' + (done ? ' done' : ''), done ? 'Done today' : 'Mark today done'); b.type = 'button';
+        b.onclick = function (e) {
+            e.stopPropagation();
+            if (done) o.days = o.days.filter(function (x) { return x !== tk; }); else o.days.push(tk);
+            if (o.days.length > 400) o.days = o.days.slice(-400);
+            save(); fillHabit(w, body);
+        };
+        box.appendChild(b); body.appendChild(box);
+    }
+
+    /* ---------- dice and coin ---------- */
+    function fillDice(w, body) {
+        var o = w.o, box = body.querySelector('.wg-dice');
+        if (!box) {
+            body.textContent = ''; box = h('div', 'wg-dice'); box.appendChild(h('div', 'wg-dice-v')); box.appendChild(h('div', 'wg-dice-l'));
+            body.appendChild(box);
+            w._tap = function () { rollDice(w, body); };
+        }
+        var kinds = { coin: 'Coin', d6: 'D6', d20: 'D20', d100: 'D100' };
+        box.querySelector('.wg-dice-v').textContent = o.last || '?';
+        box.querySelector('.wg-dice-l').textContent = (kinds[o.kind || 'd6'] || 'D6') + ' - click to roll';
+    }
+    function rollDice(w, body) {
+        var o = w.o, k = o.kind || 'd6', v = body.querySelector('.wg-dice-v'); if (!v || w._rolling) return;
+        var out = function () { return k === 'coin' ? (Math.random() < 0.5 ? 'Heads' : 'Tails') : String(1 + Math.floor(Math.random() * ({ d6: 6, d20: 20, d100: 100 }[k] || 6))); };
+        w._rolling = true; var n = 0;
+        v.classList.add('rolling');
+        var iv = setInterval(function () {
+            v.textContent = out();
+            if (++n > 9) { clearInterval(iv); o.last = out(); v.textContent = o.last; v.classList.remove('rolling'); w._rolling = false; save(); }
+        }, 60);
+    }
+
+    /* ---------- now playing (reads the Spotify app window) ---------- */
+    function spotifyDoc() {
+        var f = document.getElementById('frame-term');
+        try { return f && f.contentDocument && f.contentDocument.getElementById('pb-title') ? f.contentDocument : null; } catch (e) { return null; }
+    }
+    function fillNow(w, body) {
+        var box = body.querySelector('.wg-np');
+        if (!box) {
+            body.textContent = ''; box = h('div', 'wg-np');
+            box.appendChild(h('div', 'wg-np-art'));
+            var info = h('div', 'wg-np-info'); info.appendChild(h('div', 'wg-np-t')); info.appendChild(h('div', 'wg-np-a'));
+            var ctl = h('div', 'wg-np-c');
+            [['prev', '\u23EE', 'player.prev()'], ['play', '\u25B6', 'player.togglePlay()'], ['next', '\u23ED', 'player.next()']].forEach(function (b) {
+                var bt = h('button', 'wg-np-b ' + b[0], b[1]); bt.type = 'button'; bt.setAttribute('aria-label', b[0]);
+                bt.onclick = function (e) {
+                    e.stopPropagation();
+                    var d = spotifyDoc(); if (!d) { if (typeof toggleApp === 'function') toggleApp('term'); return; }
+                    var t = d.querySelector('[onclick="' + b[2] + '"]'); if (t) t.click();
+                    setTimeout(function () { fillNow(w, body); }, 150);
+                };
+                ctl.appendChild(bt);
+            });
+            info.appendChild(ctl);
+            var bar = h('div', 'wg-np-bar'); bar.appendChild(h('i')); info.appendChild(bar);
+            box.appendChild(info); body.appendChild(box);
+            w._tap = function () { if (!spotifyDoc() && typeof toggleApp === 'function') toggleApp('term'); };
+        }
+        var d = spotifyDoc(), t = box.querySelector('.wg-np-t'), a = box.querySelector('.wg-np-a'), art = box.querySelector('.wg-np-art'), pl = box.querySelector('.wg-np-b.play'), pr = box.querySelector('.wg-np-bar i');
+        if (!d) { t.textContent = 'Nothing playing'; a.textContent = 'Click to open Spotify'; art.style.backgroundImage = ''; pl.textContent = '\u25B6'; pr.style.width = '0'; return; }
+        var title = d.getElementById('pb-title').innerText, artist = d.getElementById('pb-artist').innerText;
+        var bg = d.getElementById('pb-art').style.backgroundImage;
+        if (t.textContent !== title) t.textContent = title;
+        if (a.textContent !== artist) a.textContent = artist;
+        if (art.style.backgroundImage !== bg) art.style.backgroundImage = bg;
+        var ic = d.getElementById('main-play-icon'), playing = !!(ic && ic.classList.contains('fa-pause'));
+        pl.textContent = playing ? '\u23F8' : '\u25B6';
+        var sk = d.getElementById('seek-bar'); pr.style.width = (sk ? Math.max(0, Math.min(100, +sk.value || 0)) : 0) + '%';
+    }
+    function tickMisc() {
+        widgets.forEach(function (w) {
+            var el = els[w.id]; if (!el) return;
+            var body = el.querySelector('.wg-body'); if (!body) return;
+            if (w.type === 'countdown') fillCountdown(w, body);
+            else if (w.type === 'nowplaying') fillNow(w, body);
+            else if (w.type === 'habit' || w.type === 'quote') {
+                var k = new Date().getDate(); if (w._day !== k) { w._day = k; w.type === 'habit' ? fillHabit(w, body) : fillQuote(w, body); }
+            }
+        });
+    }
+
     /* ---------- widget element ---------- */
     function applyLook(w) {
         var el = els[w.id];
@@ -853,6 +1016,7 @@
                 el.classList.remove('wg-dragging');
                 if (moved) save();
                 else if (TYPES[w.type].action) TYPES[w.type].action();
+                else if (w._tap) w._tap();
             }
             el.addEventListener('pointermove', mv);
             el.addEventListener('pointerup', up);
@@ -905,6 +1069,10 @@
         if (type === 'text') { o.text = 'Hello \u{1F44B}'; o.size = 24; o.align = 'left'; o.bold = true; o.autofit = true; }
         if (type === 'timer') { o.mode = 'timer'; o.minutes = 10; o.workMin = 25; o.breakMin = 5; o.sound = true; o.run = null; }
         if (type === 'calc') { o.bg = 'glass'; }
+        if (type === 'quote') { o.quotes = QUOTES.join('\n'); o.daily = true; o.idx = 0; }
+        if (type === 'countdown') { var dd = new Date(Date.now() + 14 * 864e5); o.title = 'Break'; o.date = dd.getFullYear() + '-' + ('0' + (dd.getMonth() + 1)).slice(-2) + '-' + ('0' + dd.getDate()).slice(-2); }
+        if (type === 'habit') { o.title = 'Daily habit'; o.days = []; }
+        if (type === 'dice') { o.kind = 'd6'; o.last = ''; }
         if (type === 'sysinfo') { o.show = { fps: true, frame: true, lag: true, mem: true, cpu: true, gpu: true, bat: true, net: true, scr: false, up: false }; }
         if (type === 'ticker') { o.symbols = 'btc, eth, sol, doge'; o.key = ''; o.cache = null; }
         if (type === 'weather') { o.city = ''; o.lat = null; o.lon = null; o.unit = ''; o.cache = null; }
@@ -987,7 +1155,7 @@
                 e.stopPropagation();
                 closePopups();
                 var w = addWidget(type, lastCtx.x, lastCtx.y);
-                if (w && (type === 'image' || type === 'text' || type === 'weather' || type === 'ticker')) openEditor(w.id);
+                if (w && (type === 'image' || type === 'text' || type === 'weather' || type === 'ticker' || type === 'countdown' || type === 'habit' || type === 'quote')) openEditor(w.id);
             };
             grid.appendChild(b);
         });
@@ -1122,6 +1290,29 @@
                 body.appendChild(row(labels[k], checkbox(o.show[k], function (v) { o.show[k] = v; w._sysKey = ''; changed(w); })));
             });
             body.appendChild(h('div', 'wg-ed-note', 'Browsers do not share real GPU or CPU load or temperature, so this shows what they do share.'));
+        } else if (w.type === 'quote') {
+            var qa = h('textarea'); qa.rows = 6; qa.maxLength = 4000; qa.value = o.quotes || '';
+            qa.placeholder = 'One per line. Use | for the author, like: Stay hungry | Steve Jobs';
+            qa.oninput = function () { o.quotes = qa.value; changed(w); };
+            body.appendChild(row('Quotes', qa));
+            body.appendChild(row('New one every day', checkbox(o.daily !== false, function (v) { o.daily = v; changed(w); })));
+            body.appendChild(h('div', 'wg-ed-note', 'When the daily switch is off, click the widget to see the next quote.'));
+        } else if (w.type === 'countdown') {
+            var ct = h('input'); ct.type = 'text'; ct.maxLength = 30; ct.value = o.title || '';
+            ct.oninput = function () { o.title = ct.value; changed(w); };
+            body.appendChild(row('Name', ct));
+            var cd = h('input'); cd.type = 'date'; cd.value = o.date || '';
+            cd.onchange = function () { o.date = cd.value; changed(w); };
+            body.appendChild(row('Date', cd));
+        } else if (w.type === 'habit') {
+            var ht = h('input'); ht.type = 'text'; ht.maxLength = 30; ht.value = o.title || '';
+            ht.oninput = function () { o.title = ht.value; changed(w); };
+            body.appendChild(row('Habit', ht));
+            var rs = h('button', 'wg-btn', 'Reset streak'); rs.type = 'button';
+            rs.onclick = function () { o.days = []; changed(w); };
+            body.appendChild(row('History', rs));
+        } else if (w.type === 'dice') {
+            body.appendChild(row('Roll', select({ coin: 'Coin flip', d6: 'Six sided die', d20: 'Twenty sided die', d100: 'Percent (1 to 100)' }, o.kind || 'd6', function (v) { o.kind = v; o.last = ''; changed(w); })));
         } else if (w.type === 'ticker') {
             var sy = h('input'); sy.type = 'text'; sy.maxLength = 120; sy.placeholder = 'btc, eth, sol, AAPL'; sy.value = o.symbols || '';
             sy.onchange = function () { o.symbols = sy.value; o.cache = null; changed(w); tkLoad(w, true); };
@@ -1249,6 +1440,7 @@
         setInterval(tick, 1000);
         setInterval(tickTimers, 200);
         setInterval(tickSys, 1000);
+        setInterval(tickMisc, 1000);
     }
 
     window.Widgets = {

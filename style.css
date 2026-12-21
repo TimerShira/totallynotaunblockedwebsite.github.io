@@ -1690,3 +1690,82 @@ html.cc-idle #cc-dot, html.cc-idle #cc-ring, html.cc-idle #cc-shape { opacity: 0
 
 /* home screen date and time under the day */
 .hud-sub { font-family: var(--font-main); font-weight: 700; font-size: 1.1rem; letter-spacing: .28em; text-indent: .28em; color: rgba(255,255,255,.62); text-transform: uppercase; text-align: center; margin-top: 6px; }
+
+/* ---- Quote, countdown, habit, dice, now playing widgets ---- */
+.wg-q { height: 100%; box-sizing: border-box; padding: 16px 20px; display: flex; flex-direction: column; justify-content: center; gap: 10px; font-family: var(--font-main); cursor: default; }
+.wg-q-t { font-weight: 600; line-height: 1.3; font-size: 1.1em; }
+.wg-q-a { font-size: .8em; opacity: .55; font-weight: 600; letter-spacing: .08em; }
+.wg-cd { height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; text-align: center; font-family: var(--font-main); padding: 8px; box-sizing: border-box; }
+.wg-cd-n { font-size: clamp(34px, 26cqh, 72px); font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; }
+.wg-cd-l { font-size: 14px; opacity: .7; font-weight: 600; letter-spacing: .06em; overflow-wrap: anywhere; }
+.wg-cd-t { font-size: 12px; opacity: .45; font-variant-numeric: tabular-nums; margin-top: 4px; }
+.wg-hb { height: 100%; box-sizing: border-box; padding: 14px 18px; display: flex; flex-direction: column; gap: 8px; font-family: var(--font-main); }
+.wg-hb-top { display: flex; align-items: baseline; gap: 8px; }
+.wg-hb-n { font-size: 38px; font-weight: 800; line-height: 1; }
+.wg-hb-l { font-size: 12px; opacity: .55; font-weight: 600; letter-spacing: .1em; text-transform: uppercase; }
+.wg-hb-t { font-size: 14px; font-weight: 600; opacity: .85; }
+.wg-hb-dots { display: flex; gap: 6px; }
+.wg-hb-dot { flex: 1; height: 8px; border-radius: 4px; background: rgba(128,128,128,.28); }
+.wg-hb-dot.on { background: #4cd964; }
+.wg-hb-dot.today { outline: 1px solid rgba(128,128,128,.7); outline-offset: 1px; }
+.wg-hb-b { margin-top: auto; border: 0; border-radius: 10px; padding: 8px 10px; font: 700 13px var(--font-main); cursor: pointer; background: rgba(128,128,128,.28); color: inherit; }
+.wg-hb-b:hover { background: rgba(128,128,128,.42); }
+.wg-hb-b.done { background: #4cd964; color: #06240d; }
+.wg-btn { border: 0; border-radius: 9px; padding: 6px 12px; background: rgba(127,127,127,.25); color: inherit; font: inherit; font-size: 13px; cursor: pointer; }
+.wg-dice { height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; cursor: pointer; user-select: none; font-family: var(--font-main); }
+.wg-dice-v { font-size: clamp(28px, 34cqh, 64px); font-weight: 800; line-height: 1; transition: transform .1s; }
+.wg-dice-v.rolling { transform: scale(1.12) rotate(-6deg); }
+.wg-dice-l { font-size: 11px; opacity: .5; font-weight: 600; letter-spacing: .1em; text-transform: uppercase; }
+.wg-np { height: 100%; box-sizing: border-box; padding: 12px; display: flex; gap: 12px; align-items: center; font-family: var(--font-main); }
+.wg-np-art { flex: none; height: 100%; aspect-ratio: 1; max-height: 86px; border-radius: 10px; background: rgba(128,128,128,.25) center / cover no-repeat; }
+.wg-np-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.wg-np-t { font-weight: 700; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wg-np-a { font-size: 12px; opacity: .6; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wg-np-c { display: flex; gap: 6px; margin-top: 4px; }
+.wg-np-b { border: 0; background: rgba(128,128,128,.25); color: inherit; border-radius: 8px; width: 34px; height: 26px; cursor: pointer; font-size: 13px; padding: 0; }
+.wg-np-b:hover { background: rgba(128,128,128,.4); }
+.wg-np-bar { height: 3px; border-radius: 2px; background: rgba(128,128,128,.3); margin-top: 6px; overflow: hidden; }
+.wg-np-bar i { display: block; height: 100%; background: currentColor; width: 0; transition: width .9s linear; }
+.wg-row input[type="date"] { background: rgba(127,127,127,0.16); border: 1px solid var(--hairline); border-radius: 9px; color: inherit; font: inherit; font-size: 14px; padding: 6px 10px; }
+
+/* ---- Window open and close animation styles (Settings > Window Animation) ---- */
+.window { transition: opacity calc(.26s * var(--wd, 1)) ease, transform calc(.42s * var(--wd, 1)) cubic-bezier(0.18, 0.89, 0.28, 1.06), border-color .2s, box-shadow .2s; }
+.window.minimized { transition: opacity calc(.28s * var(--wd, 1)) ease .04s, transform calc(.4s * var(--wd, 1)) cubic-bezier(0.5, 0, 0.75, 0.2); }
+.window.closing { transition: opacity calc(.2s * var(--wd, 1)) ease, transform calc(.24s * var(--wd, 1)) cubic-bezier(0.4, 0, 1, 1); }
+html[data-wanim="slide"] .window:not(.active):not(.minimized):not(.closing) { transform: translateY(90px); }
+html[data-wanim="slide"] .window.closing { transform: translateY(70px); }
+html[data-wanim="fade"] .window:not(.active):not(.minimized):not(.closing), html[data-wanim="fade"] .window.closing { transform: none; }
+html[data-wanim="zoom"] .window:not(.active):not(.minimized):not(.closing) { transform: scale(.55); }
+html[data-wanim="zoom"] .window.closing { transform: scale(.55); }
+html[data-wanim="dock"] .window { transform-origin: 50% 100%; }
+html[data-wanim="dock"] .window:not(.active):not(.minimized):not(.closing) { transform: translateY(32vh) scale(.12); }
+html[data-wanim="dock"] .window.closing { transform: translateY(32vh) scale(.12); }
+html[data-wanim="none"] .window, html[data-wanim="none"] .window.closing { transition: none !important; }
+
+/* ---- Lock screen and boot polish ---- */
+@keyframes lockTrack { from { opacity: 0; letter-spacing: .5em; filter: blur(10px); transform: none; } to { opacity: 1; filter: blur(0); transform: none; } }
+@keyframes lockBlurIn { from { opacity: 0; filter: blur(6px); transform: translateY(10px); } to { opacity: 1; filter: blur(0); transform: none; } }
+@keyframes lockFadeOnly { from { opacity: 0; } to { opacity: 1; transform: none; } }
+@keyframes hint-breathe { 50% { opacity: .4; } }
+@keyframes minfill { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+html[data-lockanim="track"] #lock-screen.active .l-day { animation: lockTrack 1.2s cubic-bezier(.2,.8,.2,1) both .15s; }
+html[data-lockanim="track"] #lock-screen.active .l-date { animation: lockBlurIn .9s ease both .6s; }
+html[data-lockanim="track"] #lock-screen.active .l-time { animation: lockBlurIn .9s ease both .8s; }
+html[data-lockanim="fade"] #lock-screen.active .l-day { animation: lockFadeOnly 1s ease both .1s; }
+html[data-lockanim="fade"] #lock-screen.active .l-date { animation: lockFadeOnly 1s ease both .3s; }
+html[data-lockanim="fade"] #lock-screen.active .l-time { animation: lockFadeOnly 1s ease both .5s; }
+#lock-screen.active .lock-hint { animation: hint-in 1s ease forwards 1.4s, hint-breathe 3.2s ease-in-out infinite 2.6s; }
+.lock-content { transition: opacity .4s ease, transform .5s ease, filter .4s ease; }
+#lock-screen.slide-up .lock-content { opacity: 0; transform: translateY(-26px) scale(1.04); filter: blur(6px); }
+#lock-screen { transition: transform .8s cubic-bezier(.7, 0, .2, 1), opacity .4s; }
+.l-line { width: min(220px, 50vw); height: 1px; background: rgba(255,255,255,.18); margin-top: 26px; overflow: hidden; position: relative; opacity: 0; transition: opacity 1s ease 1.2s; }
+.l-line i { position: absolute; inset: 0; background: rgba(255,255,255,.85); transform-origin: left; transform: scaleX(0); animation: minfill 60s linear infinite; }
+#lock-screen.active .l-line { opacity: 1; }
+html[data-lockline="off"] .l-line { display: none; }
+/* Enter TRRN screen */
+@keyframes bootIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+#boot-content .boot-logo { animation: lockTrack 1.3s cubic-bezier(.2,.8,.2,1) both .1s; }
+#boot-btn { position: relative; overflow: hidden; animation: bootIn .8s ease both .7s; }
+#boot-btn::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 2px; background: #fff; transform: scaleX(0); transform-origin: left; transition: transform .4s cubic-bezier(.2,.8,.2,1); }
+#boot-btn:hover::after, #boot-btn:focus-visible::after { transform: scaleX(1); }
+.boot__hint { animation: bootIn .8s ease both 1.1s; }

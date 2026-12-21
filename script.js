@@ -118,6 +118,10 @@ if(sysConfig.homeDate === undefined) sysConfig.homeDate = false;
 if(sysConfig.homeDateFmt === undefined) sysConfig.homeDateFmt = 'monthday';
 if(sysConfig.homeTime === undefined) sysConfig.homeTime = false;
 if(sysConfig.homeTimeFmt === undefined) sysConfig.homeTimeFmt = '12';
+if(!sysConfig.winAnim) sysConfig.winAnim = 'pop';
+if(sysConfig.winSpeed === undefined) sysConfig.winSpeed = 100;
+if(!sysConfig.lockAnim) sysConfig.lockAnim = 'track';
+if(sysConfig.lockLine === undefined) sysConfig.lockLine = true;
 if(sysConfig.lockDay === undefined) sysConfig.lockDay = true;
 if(sysConfig.lockDate === undefined) sysConfig.lockDate = true;
 if(sysConfig.lockDateFmt === undefined) sysConfig.lockDateFmt = 'long';
@@ -200,6 +204,7 @@ window.updateSysSetting = function(key, value) {
     if(key.indexOf('cursor') === 0 && window.applyCursor) window.applyCursor();
     if(key === 'wpLoop') updateWallpaperLoop();
     if(key.indexOf('lock') === 0 || key.indexOf('home') === 0) updateClock();
+    if(key.indexOf('win') === 0 || key.indexOf('lock') === 0) applyLook();
     if((key.indexOf('vibe') === 0 || key === 'fontStyle') && window.applyVibes) window.applyVibes();
 };
 
@@ -1197,7 +1202,35 @@ function openWindow(id) {
                         <div class="setting-text"><b>Click Ripple</b><small>A small pulse where you click</small></div>
                         <label class="switch"><input type="checkbox" id="cur-click" onchange="window.parent.updateSysSetting('cursorClick',this.checked)"><span class="slider"></span></label>
                     </div>
+                    <div class="group">Windows</div>
+                    <div class="setting-card">
+                        <div class="setting-text"><b>Window Animation</b><small>How windows open and close</small></div>
+                        <select id="wn-anim" onchange="window.parent.updateSysSetting('winAnim',this.value)">
+                            <option value="pop">Pop</option>
+                            <option value="slide">Slide up</option>
+                            <option value="fade">Fade</option>
+                            <option value="zoom">Zoom</option>
+                            <option value="dock">From the taskbar</option>
+                            <option value="none">None</option>
+                        </select>
+                    </div>
+                    <div class="setting-card">
+                        <div class="setting-text"><b>Animation Speed</b><small>Left is slower, right is faster</small></div>
+                        <input type="range" id="wn-speed" min="50" max="200" step="10" oninput="window.parent.updateSysSetting('winSpeed',+this.value)">
+                    </div>
                     <div class="group">Lock Screen</div>
+                    <div class="setting-card">
+                        <div class="setting-text"><b>Intro Animation</b><small>How the text shows up</small></div>
+                        <select id="lk-anim" onchange="window.parent.updateSysSetting('lockAnim',this.value)">
+                            <option value="track">Spread in</option>
+                            <option value="rise">Rise</option>
+                            <option value="fade">Fade</option>
+                        </select>
+                    </div>
+                    <div class="setting-card">
+                        <div class="setting-text"><b>Minute Line</b><small>A thin line that fills over each minute</small></div>
+                        <label class="switch"><input type="checkbox" id="lk-line" onchange="window.parent.updateSysSetting('lockLine',this.checked)"><span class="slider"></span></label>
+                    </div>
                     <div class="setting-card">
                         <div class="setting-text"><b>Show Day Of The Week</b><small>The big word at the top</small></div>
                         <label class="switch"><input type="checkbox" id="lk-day" onchange="window.parent.updateSysSetting('lockDay',this.checked)"><span class="slider"></span></label>
@@ -1348,6 +1381,10 @@ function openWindow(id) {
                         window.curSpeed = function(v) { var m = v >= 6000 ? 0 : v; document.getElementById('cur-speed-txt').textContent = m ? (m + ' pixels per second max') : 'No limit'; window.parent.updateSysSetting('cursorMaxSpeed', m); };
                         document.getElementById('cur-speed-txt').textContent = prefs.cursorMaxSpeed ? (prefs.cursorMaxSpeed + ' pixels per second max') : 'No limit';
                         document.getElementById('cur-idle').value = String(prefs.cursorIdle || 0);
+                        document.getElementById('wn-anim').value = prefs.winAnim;
+                        document.getElementById('wn-speed').value = prefs.winSpeed;
+                        document.getElementById('lk-anim').value = prefs.lockAnim;
+                        document.getElementById('lk-line').checked = prefs.lockLine;
                         document.getElementById('hm-day').checked = prefs.homeDay;
                         document.getElementById('hm-date').checked = prefs.homeDate;
                         document.getElementById('hm-datefmt').value = prefs.homeDateFmt;
@@ -1602,6 +1639,25 @@ function openWindow(id) {
     focusWindow(id);
 }
 
+// window animation, lock screen animation and the minute line follow these Settings
+function applyLook() {
+    let c = (typeof sysConfig !== 'undefined' && sysConfig) || {}, r = document.documentElement;
+    r.dataset.wanim = c.winAnim || 'pop';
+    r.style.setProperty('--wd', (100 / (c.winSpeed || 100)).toFixed(3));
+    r.dataset.lockanim = c.lockAnim || 'track';
+    r.dataset.lockline = c.lockLine === false ? 'off' : 'on';
+}
+function winCloseMs() {
+    let c = sysConfig || {};
+    return c.winAnim === 'none' ? 0 : Math.round(260 * 100 / (c.winSpeed || 100)) + 40;
+}
+applyLook();
+// the minute line fills over each real minute
+(function() {
+    let n = new Date(), d = -(n.getSeconds() + n.getMilliseconds() / 1000);
+    document.querySelectorAll('.l-line i').forEach(function(i) { i.style.animationDelay = d + 's'; });
+})();
+
 function closeWindow(id) {
     let w = document.getElementById('win-' + id);
     if(w) {
@@ -1609,7 +1665,7 @@ function closeWindow(id) {
         w.id = 'closing-' + id;
         w.classList.remove('active', 'focused', 'header-visible');
         w.classList.add('closing');
-        setTimeout(function() { if(w.parentNode) w.remove(); }, 260);
+        setTimeout(function() { if(w.parentNode) w.remove(); }, winCloseMs());
     }
     if(activeWindowId === id) activeWindowId = null;
     endImmersiveMode();
