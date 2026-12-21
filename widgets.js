@@ -1142,25 +1142,60 @@
         menuEl.appendChild(menuItem('fa-trash', 'Delete', function () { removeWidget(id); }, true));
         placePopup(menuEl, x, y);
     }
-    function openPicker(x, y) {
-        pickerEl.textContent = '';
-        pickerEl.appendChild(h('div', 'wg-picker-title', 'Add a widget'));
-        var grid = h('div', 'wg-picker-grid');
+    // Widget gallery: pick a widget from a grid (like the wallpaper menu), then it opens its editor
+    var META = {
+        clock: ['basics', 'Digital or analog time'], calendar: ['basics', 'A month with today marked'], text: ['basics', 'Notes, checklists and bullet lists'], image: ['basics', 'Show a picture or GIF'],
+        timer: ['tools', 'Timer, stopwatch and pomodoro'], calc: ['tools', 'A small calculator'], countdown: ['tools', 'Days until a date'], habit: ['tools', 'Keep a daily streak'], sysinfo: ['tools', 'FPS, memory, GPU and more'],
+        weather: ['info', 'Forecast for your city'], ticker: ['info', 'Live crypto and stock prices'], quote: ['info', 'A new quote every day'], nowplaying: ['info', 'Controls for the Spotify app'],
+        dice: ['fun', 'Roll a die or flip a coin'], lastgame: ['shortcuts', 'Jump back into your last game'], quickplay: ['shortcuts', 'Quick launch a game'], updatelog: ['shortcuts', 'See what is new']
+    };
+    var galleryEl = null, galleryCat = 'all', galleryQ = '';
+    function renderGallery() {
+        var grid = galleryEl.querySelector('.wg-gal-grid'); grid.textContent = '';
+        var n = 0;
         Object.keys(TYPES).forEach(function (type) {
-            var b = h('button', 'wg-picker-tile');
-            b.type = 'button';
-            b.appendChild(h('i', 'fas ' + TYPES[type].icon));
-            b.appendChild(h('span', null, TYPES[type].label));
-            b.onclick = function (e) {
-                e.stopPropagation();
-                closePopups();
+            var m = META[type] || ['basics', ''], T = TYPES[type];
+            if (galleryCat !== 'all' && m[0] !== galleryCat) return;
+            if (galleryQ && (T.label + ' ' + m[1]).toLowerCase().indexOf(galleryQ) < 0) return;
+            n++;
+            var c = h('button', 'wg-gal-card'); c.type = 'button';
+            var ic = h('div', 'wg-gal-ic'); ic.appendChild(h('i', 'fas ' + T.icon)); c.appendChild(ic);
+            c.appendChild(h('b', null, T.label)); c.appendChild(h('span', null, m[1]));
+            c.onclick = function () {
+                closeGallery();
                 var w = addWidget(type, lastCtx.x, lastCtx.y);
-                if (w && (type === 'image' || type === 'text' || type === 'weather' || type === 'ticker' || type === 'countdown' || type === 'habit' || type === 'quote')) openEditor(w.id);
+                if (w) openEditor(w.id);     // choose it, then edit it
             };
-            grid.appendChild(b);
+            grid.appendChild(c);
         });
-        pickerEl.appendChild(grid);
-        placePopup(pickerEl, x == null ? lastCtx.x : x, y == null ? lastCtx.y : y);
+        if (!n) grid.appendChild(h('div', 'wg-gal-empty', 'No widgets match that.'));
+        galleryEl.querySelectorAll('.wg-gal-chip').forEach(function (b) { b.classList.toggle('on', b.dataset.cat === galleryCat); });
+    }
+    function closeGallery() { if (!galleryEl) return; if (galleryEl.close) galleryEl.close(); galleryEl.classList.remove('open'); }
+    function buildGallery() {
+        galleryEl = document.createElement('dialog'); galleryEl.id = 'widget-gallery'; galleryEl.className = 'wg-gallery'; galleryEl.setAttribute('aria-label', 'Add a widget');
+        var head = h('header', 'wg-gal-head'); head.appendChild(h('h2', null, 'ADD A WIDGET'));
+        var x = h('i', 'fas fa-times close-icon'); x.setAttribute('role', 'button'); x.tabIndex = 0; x.onclick = closeGallery; head.appendChild(x);
+        galleryEl.appendChild(head);
+        var bar = h('div', 'wg-gal-bar'), chips = h('div', 'wg-gal-chips');
+        [['all', 'All'], ['basics', 'Basics'], ['tools', 'Tools'], ['info', 'Info'], ['fun', 'Fun'], ['shortcuts', 'Shortcuts']].forEach(function (c) {
+            var b = h('button', 'wg-gal-chip', c[1]); b.type = 'button'; b.dataset.cat = c[0];
+            b.onclick = function () { galleryCat = c[0]; renderGallery(); }; chips.appendChild(b);
+        });
+        var q = h('input', 'wg-gal-q'); q.type = 'text'; q.placeholder = 'Search widgets'; q.oninput = function () { galleryQ = q.value.trim().toLowerCase(); renderGallery(); };
+        q.onkeydown = function (e) { e.stopPropagation(); };
+        bar.appendChild(chips); bar.appendChild(q); galleryEl.appendChild(bar);
+        galleryEl.appendChild(h('div', 'wg-gal-grid'));
+        galleryEl.addEventListener('click', function (e) { if (e.target === galleryEl) closeGallery(); });
+        galleryEl.addEventListener('close', function () { galleryEl.classList.remove('open'); });
+        document.body.appendChild(galleryEl);
+    }
+    function openPicker() {
+        if (!galleryEl) buildGallery();
+        galleryCat = 'all'; galleryQ = ''; galleryEl.querySelector('.wg-gal-q').value = '';
+        renderGallery();
+        if (galleryEl.showModal) { if (!galleryEl.open) galleryEl.showModal(); } else galleryEl.style.display = 'flex';
+        galleryEl.classList.add('open');
     }
 
     /* ---------- editor panel ---------- */
