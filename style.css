@@ -1847,3 +1847,21 @@ html[data-theme="light"] .wg-gal-ic { background: #eee; }
 body.is-dragging iframe { pointer-events: none !important; }
 body.is-dragging #app-drawer { transition: none; }
 #app-drawer { -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); }
+
+/* One look for all three modals: Add a Widget, Wallpaper Protocols, Settings */
+#wallpaper-menu, #widget-gallery.wg-gallery, .window.win-modal { background: #111 !important; border: 1px solid #333 !important; border-radius: 16px !important; box-shadow: 0 30px 80px rgba(0,0,0,.9) !important; }
+#wallpaper-menu { padding: 30px; }
+.wp-modal-header { padding-bottom: 15px; margin-bottom: 16px; }
+.wp-modal-header h2 { font-size: 20px; }
+.wp-modal-header .close-icon { font-size: 18px; color: #888; transition: .2s; }
+.wp-modal-header .close-icon:hover { color: #fff; }
+.window.win-modal .win-header { height: auto; padding: 30px 30px 15px; margin: 0 30px; padding-left: 0; padding-right: 0; background: transparent; border-bottom: 1px solid #333; border-radius: 0; }
+.window.win-modal .win-title { font-family: 'Orbitron', var(--font-main), sans-serif; font-size: 20px; letter-spacing: 2px; color: #fff !important; text-shadow: none; }
+.window.win-modal .win-controls { gap: 0; }
+.window.win-modal .btn-close { position: relative; width: 20px; height: 20px; background: none !important; border: 0 !important; border-radius: 0; color: #888; box-shadow: none !important; transform: none !important; }
+.window.win-modal .btn-close::before, .window.win-modal .btn-close::after { width: 18px; height: 2px; }
+.window.win-modal .btn-close:hover { color: #fff; }
+.window.win-modal .win-body { border-radius: 0 0 16px 16px; }
+.window.win-modal.focused { border-color: #333 !important; }
+.wp-modal-header h2, .wg-gal-head h2, .window.win-modal .win-title { font-family: 'Orbitron', var(--font-main), sans-serif !important; font-weight: 700; font-size: 20px; letter-spacing: 2px; color: #fff; }
+.window.win-modal .win-header { padding-top: 30px; padding-bottom: 15px; margin: 0 30px; }
