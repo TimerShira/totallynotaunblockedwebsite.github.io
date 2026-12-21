@@ -121,7 +121,7 @@ if(sysConfig.homeTimeFmt === undefined) sysConfig.homeTimeFmt = '12';
 if(!sysConfig.winAnim) sysConfig.winAnim = 'pop';
 if(sysConfig.winSpeed === undefined) sysConfig.winSpeed = 100;
 if(!sysConfig.lockAnim) sysConfig.lockAnim = 'track';
-if(sysConfig.lockLine === undefined) sysConfig.lockLine = true;
+if(sysConfig.lockLine === undefined) sysConfig.lockLine = false;
 if(sysConfig.lockDay === undefined) sysConfig.lockDay = true;
 if(sysConfig.lockDate === undefined) sysConfig.lockDate = true;
 if(sysConfig.lockDateFmt === undefined) sysConfig.lockDateFmt = 'long';
@@ -970,7 +970,7 @@ function openWindow(id) {
                         .switch input { opacity: 0; width: 0; height: 0; }
                         .slider { position: absolute; cursor: pointer; inset: 0; background: rgba(255,255,255,0.16); border: 1px solid var(--hair); transition: .3s; border-radius: 34px; }
                         .slider:before { position: absolute; content: ""; height: 16px; width: 16px; left: 3px; top: 3px; background-color: #fff; transition: .3s; border-radius: 50%; box-shadow: 0 2px 6px rgba(0,0,0,0.5); }
-                        input:checked + .slider { background: #fff; }
+                        input:checked + .slider { background: var(--accent, #fff); }
                         input:checked + .slider:before { transform: translateX(20px); background-color: #000; }
                         input[type="text"], select { background: rgba(0,0,0,0.35); color: #fff; border: 1px solid var(--hair); padding: 8px 12px; border-radius: 10px; font-family: 'Rajdhani', sans-serif; font-size: 14px; font-weight: 600; }
                         select option { background: #15151b; color: #fff; }
@@ -986,7 +986,14 @@ function openWindow(id) {
                         .group-body > .setting-card .setting-text small { margin-top: 2px; }
                         .group .chev { display: inline-block; transition: transform .2s; font-size: 12px; }
                         .group.folded .chev { transform: rotate(-90deg); }
-                        .mini-btn.on { background: #fff; color: #000; }
+                        .mini-btn.on { background: var(--accent, #fff); color: #000; }
+                        .th-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 10px; }
+                        .th-card { display: flex; flex-direction: column; gap: 8px; align-items: flex-start; padding: 10px; border-radius: 12px; border: 1px solid var(--hair); background: rgba(0,0,0,0.25); color: inherit; font: inherit; cursor: pointer; text-align: left; }
+                        .th-card:hover { background: rgba(255,255,255,0.1); }
+                        .th-card.cur { border-color: var(--accent, #fff); box-shadow: 0 0 0 1px var(--accent, #fff); }
+                        .th-card b { font-size: 14px; }
+                        .th-sw { width: 100%; height: 34px; border-radius: 8px; position: relative; border: 1px solid var(--hair); }
+                        .th-sw i { position: absolute; right: 8px; top: 50%; width: 16px; height: 16px; margin-top: -8px; border-radius: 50%; }
                         .ed-card { display: block !important; }
                         .ed-body { display: flex; gap: 18px; flex-wrap: wrap; margin-top: 14px; }
                         .ed-view { width: 300px; height: 300px; max-width: 100%; overflow: auto; border-radius: 10px; border: 1px solid var(--hair); background: #222; flex: none; }
@@ -1010,7 +1017,7 @@ function openWindow(id) {
                         .ed-item .ed-tools { gap: 4px; }
                         .ed-item .mini-btn { padding: 3px 8px; font-size: 12px; }
                         .ed-empty { color: #8d8d99; font-size: 13px; }
-                        .ed-save { background: #fff; color: #000; }
+                        .ed-save { background: var(--accent, #fff); color: #000; }
                         .ed-msg { color: #a8a8b3; font-size: 12px; min-height: 16px; }
                         html[data-theme="light"] input[type="range"] { accent-color: #14141a; }
                         input:focus, select:focus { border-color: rgba(255,255,255,0.5); box-shadow: 0 0 16px rgba(255,255,255,0.12); }
@@ -1032,6 +1039,15 @@ function openWindow(id) {
                 <body>
                     <h2>SYSTEM CONFIGURATION</h2>
                     <p class="sub">Tune how TRRN-OS looks, runs and protects you.</p>
+                    <div class="group">Themes</div>
+                    <div class="setting-card ed-card">
+                        <div class="setting-text"><b>One-click looks</b><small>Sets the wallpaper, accent color, font, light or dark and the ambient effect together</small></div>
+                        <div id="th-grid" class="th-grid" style="margin-top:14px"></div>
+                    </div>
+                    <div class="setting-card">
+                        <div class="setting-text"><b>Accent Color</b><small>Tints toggles, highlights and focused windows</small></div>
+                        <div style="display:flex;gap:8px;align-items:center"><input type="color" id="th-accent" value="#ffffff" oninput="window.parent.updateSysSetting('accent',this.value)"><button type="button" class="mini-btn" onclick="window.parent.updateSysSetting('accent','');document.getElementById('th-accent').value='#ffffff'">Reset</button></div>
+                    </div>
                     <div class="group">Display &amp; performance</div>
                     <div class="setting-card">
                         <div class="setting-text"><b>Optimized Background</b><small>Disables video background</small></div>
@@ -1381,6 +1397,18 @@ function openWindow(id) {
                         window.curSpeed = function(v) { var m = v >= 6000 ? 0 : v; document.getElementById('cur-speed-txt').textContent = m ? (m + ' pixels per second max') : 'No limit'; window.parent.updateSysSetting('cursorMaxSpeed', m); };
                         document.getElementById('cur-speed-txt').textContent = prefs.cursorMaxSpeed ? (prefs.cursorMaxSpeed + ' pixels per second max') : 'No limit';
                         document.getElementById('cur-idle').value = String(prefs.cursorIdle || 0);
+                        (function() {
+                            var P = window.parent, g = document.getElementById('th-grid');
+                            if (prefs.accent) { document.getElementById('th-accent').value = prefs.accent; document.documentElement.style.setProperty('--accent', prefs.accent); }
+                            if (P.Themes) P.Themes.list.forEach(function(t) {
+                                var b = document.createElement('button'); b.type = 'button'; b.className = 'th-card' + (prefs.themeName === t.id ? ' cur' : '');
+                                var sw = document.createElement('span'); sw.className = 'th-sw'; sw.style.background = t.bg; var dot = document.createElement('i'); dot.style.background = t.accent; sw.appendChild(dot);
+                                var nm = document.createElement('b'); nm.textContent = t.label;
+                                b.appendChild(sw); b.appendChild(nm);
+                                b.onclick = function() { P.Themes.apply(t.id); };
+                                g.appendChild(b);
+                            });
+                        })();
                         document.getElementById('wn-anim').value = prefs.winAnim;
                         document.getElementById('wn-speed').value = prefs.winSpeed;
                         document.getElementById('lk-anim').value = prefs.lockAnim;
