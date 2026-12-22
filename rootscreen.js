@@ -1,10 +1,8 @@
 /* Pretend "root your Chromebook" intro. It is purely a show: nothing here touches the device.
-   Shown once per browser session, before the normal boot. Add ?noroot to the address to skip it. */
+   Shown on every page load, before the normal boot. Add ?noroot to the address to skip it. */
 (function () {
     'use strict';
-    var seen = false;
-    try { seen = sessionStorage.getItem('rootIntroDone') === '1'; } catch (e) {}
-    if (seen || /[?&]noroot\b/.test(location.search)) {
+    if (/[?&]noroot\b/.test(location.search)) {
         return;
     }
 
@@ -71,7 +69,6 @@
 
     function finish(rooted) {
         if (started) return; started = true;
-        try { sessionStorage.setItem('rootIntroDone', '1'); } catch (e) {}
         root.classList.add('out');
         setTimeout(function () { root.remove(); }, 900);
     }
