@@ -21,7 +21,8 @@
     (document.body || document.documentElement).appendChild(root);
     var wrap = root.querySelector('#rs-wrap'), inp = root.querySelector('#rs-in');
 
-    function line(t, k) { var d = document.createElement('div'); d.className = 'rs-l ' + (k || ''); d.textContent = t; wrap.appendChild(d); wrap.scrollTop = wrap.scrollHeight; return d; }
+    function stamp() { var n = new Date(), p = function (x) { return String(x).padStart(2, '0'); }; return '[' + p(n.getHours()) + ':' + p(n.getMinutes()) + ':' + p(n.getSeconds()) + '] '; }
+    function line(t, k, plain) { var d = document.createElement('div'); d.className = 'rs-l ' + (k || ''); d.textContent = (t && !plain ? stamp() : '') + t; wrap.appendChild(d); wrap.scrollTop = wrap.scrollHeight; return d; }
     function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
     function hex() { return '0x' + ((Math.random() * 0xffffffff) >>> 0).toString(16).padStart(8, '0'); }
     var busy = false, started = false;
@@ -33,26 +34,25 @@
         var ua = (navigator.userAgent.match(/Chrom(e|ium)\/[\d.]+/) || ['Chrome'])[0];
         var t0 = 0;
         var ART = ['  ____ _   _ ____   ___  __  __ _____   __   __', ' / ___| | | |  _ \\ / _ \\|  \\/  | ____|  \\ \\ / /', '| |   | |_| | |_) | | | | |\\/| |  _|     \\ V /', '| |___|  _  |  _ <| |_| | |  | | |___    / . \\', ' \\____|_| |_|_| \\_\\\\___/|_|  |_|_____|  /_/ \\_\\'];
-        function ts() { t0 += Math.random() * 0.4 + 0.02; return '[' + t0.toFixed(6).padStart(11, ' ') + ']'; }
-        for (var ai = 0; ai < ART.length; ai++) { line(ART[ai], 'rs-hi'); await sleep(60); }
+        for (var ai = 0; ai < ART.length; ai++) { line(ART[ai], 'rs-hi', true); await sleep(60); }
         await typeLines([
             ['', ''],
             ['root helper 0.9', 'rs-dim'],
-            ['Copyright (c) CHROME X project. All rights reserved.', 'rs-dim'],
+            ['Copyright (c) Chrome X - TRRN official rooter', 'rs-dim'],
             ['', ''],
-            [ts() + ' chromex: starting preflight checks', 'rs-dim'],
-            [ts() + ' cpu: ' + (navigator.hardwareConcurrency || 4) + ' logical cores detected', 'rs-dim'],
-            [ts() + ' mem: ' + (navigator.deviceMemory ? navigator.deviceMemory + ' GB' : 'unknown') + ' reported by browser', 'rs-dim'],
-            [ts() + ' display: ' + screen.width + 'x' + screen.height + ' @ ' + (window.devicePixelRatio || 1) + 'x', 'rs-dim'],
-            [ts() + ' net: link ' + (navigator.onLine ? 'up' : 'down'), 'rs-dim'],
-            [ts() + ' platform: ' + (navigator.platform || 'unknown') + ', ' + ua, 'rs-dim'],
-            [ts() + ' crossystem: hwid ' + hex().slice(2).toUpperCase() + '-' + hex().slice(2, 6).toUpperCase(), 'rs-dim'],
-            [ts() + ' crossystem: mainfw_type = normal, devsw_boot = 0', 'rs-dim'],
-            [ts() + ' vboot: kernel verification enabled, firmware slot A', 'rs-dim'],
-            [ts() + ' tpm: version 2.0 present, owned', 'rs-dim'],
-            [ts() + ' rootfs: mounted ro, dm-verity active on /dev/dm-0', 'rs-dim'],
-            [ts() + ' policy: device is managed (enterprise enrolled)', 'rs-err'],
-            [ts() + ' chromex: root: not active', 'rs-err'],
+            ['chromex: starting preflight checks', 'rs-dim'],
+            ['cpu: ' + (navigator.hardwareConcurrency || 4) + ' logical cores detected', 'rs-dim'],
+            ['mem: ' + (navigator.deviceMemory ? navigator.deviceMemory + ' GB' : 'unknown') + ' reported by browser', 'rs-dim'],
+            ['display: ' + screen.width + 'x' + screen.height + ' @ ' + (window.devicePixelRatio || 1) + 'x', 'rs-dim'],
+            ['net: link ' + (navigator.onLine ? 'up' : 'down'), 'rs-dim'],
+            ['platform: ' + (navigator.platform || 'unknown') + ', ' + ua, 'rs-dim'],
+            ['crossystem: hwid ' + hex().slice(2).toUpperCase() + '-' + hex().slice(2, 6).toUpperCase(), 'rs-dim'],
+            ['crossystem: mainfw_type = normal, devsw_boot = 0', 'rs-dim'],
+            ['vboot: kernel verification enabled, firmware slot A', 'rs-dim'],
+            ['tpm: version 2.0 present, owned', 'rs-dim'],
+            ['rootfs: mounted ro, dm-verity active on /dev/dm-0', 'rs-dim'],
+            ['policy: device is managed (enterprise enrolled)', 'rs-err'],
+            ['chromex: root: not active', 'rs-err'],
             ['', ''],
             ['[ ok ] preflight complete', 'rs-ok'],
             ['', ''],
@@ -86,7 +86,7 @@
             if (i === 3) { line('Kernel partition 4 verity flag cleared. Rebooting is not required.', 'rs-dim'); await sleep(300); }
             var l = line('[    ] ' + steps[i][0] + '...');
             await sleep(500 + Math.random() * 600);
-            l.textContent = '[ ok ] ' + steps[i][0]; l.className = 'rs-l rs-ok';
+            l.textContent = stamp() + '[ ok ] ' + steps[i][0]; l.className = 'rs-l rs-ok';
         }
         line('root@localhost:~# whoami', 'rs-dim'); await sleep(350); line('root', 'rs-hi');
         await sleep(500);
@@ -126,7 +126,7 @@
             setTimeout(function () { finish(true); }, 700);
         } else {
             var m = document.getElementById('access-msg');
-            line((m && m.textContent) || 'Access denied.', 'rs-err');
+            line('failedroot', 'rs-err');
         }
     }
 
