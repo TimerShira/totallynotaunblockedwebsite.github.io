@@ -32,7 +32,7 @@
     async function banner() {
         var ua = (navigator.userAgent.match(/Chrom(e|ium)\/[\d.]+/) || ['Chrome'])[0];
         var t0 = 0;
-        var ART = ['  ____ _   _ ____   ___  __  __ _____   __  __', ' / ___| | | |  _ \\ / _ \\|  \\/  | ____|  \\ \\/ /', '| |   | |_| | |_) | | | | |\\/| |  _|     \\  /', '| |___|  _  |  _ <| |_| | |  | | |___    /  \\', ' \\____|_| |_|_| \\_\\\\___/|_|  |_|_____|  /_/\\_\\'];
+        var ART = ['  ____ _   _ ____   ___  __  __ _____   __   __', ' / ___| | | |  _ \\ / _ \\|  \\/  | ____|  \\ \\ / /', '| |   | |_| | |_) | | | | |\\/| |  _|     \\ V /', '| |___|  _  |  _ <| |_| | |  | | |___    / . \\', ' \\____|_| |_|_| \\_\\\\___/|_|  |_|_____|  /_/ \\_\\'];
         function ts() { t0 += Math.random() * 0.4 + 0.02; return '[' + t0.toFixed(6).padStart(11, ' ') + ']'; }
         for (var ai = 0; ai < ART.length; ai++) { line(ART[ai], 'rs-hi'); await sleep(60); }
         await typeLines([
@@ -94,9 +94,40 @@
         line('Temporary root enabled.', 'rs-hi');
         line('Lasts until you close this tab. Nothing is written to the device.', 'rs-dim');
         await sleep(1800);
-        line('Starting...', 'rs-dim'); await sleep(700);
-        window.__tempRoot = true; try { sessionStorage.setItem('tempRoot', '1'); } catch (e) {}
-        finish(true);
+        window.__tempRoot = true;
+        await leaker();
+    }
+
+    // L.E.A.K.E.R starts inside this screen: type the access code here and the whole screen fades out
+    var mode = 'shell';
+    async function leaker() {
+        line(''); await sleep(500);
+        await typeLines([
+            ['L.E.A.K.E.R', 'rs-hi'],
+            ['LOCKDOWN ENGINE & ACCESS KEY ENFORCEMENT RUNTIME', 'rs-dim'],
+            ['', ''],
+            ['[ ok ] leaker: loading access key policy', 'rs-ok'],
+            ['[ ok ] leaker: lockdown engine armed', 'rs-ok'],
+            ['[ .. ] leaker: waiting for access key', ''],
+            ['', '']
+        ], 450);
+        mode = 'leaker'; busy = false;
+        root.querySelector('#rs-ps').textContent = 'access code:';
+        inp.type = 'password'; lockInput(false);
+    }
+    function tryCode(raw) {
+        var gi = document.getElementById('access-input');
+        line('access code: ' + new Array(raw.length + 1).join('*'), 'rs-dim');
+        if (!gi || typeof checkAccessCode !== 'function') { finish(true); return; }
+        gi.value = raw; checkAccessCode();
+        if (window.accessUnlocked) {
+            busy = true; lockInput(true);
+            line('[ ok ] access granted', 'rs-ok');
+            setTimeout(function () { finish(true); }, 700);
+        } else {
+            var m = document.getElementById('access-msg');
+            line((m && m.textContent) || 'Access denied.', 'rs-err');
+        }
     }
 
     async function doEnd() {
@@ -124,9 +155,16 @@
         neofetch: function () { return ['chronos@chromebook', '------------------', 'OS: ChromeOS', 'Browser: ' + (navigator.userAgent.match(/Chrom(e|ium)\/[\d.]+/) || ['Chrome'])[0], 'CPU threads: ' + (navigator.hardwareConcurrency || '?'), 'Screen: ' + screen.width + 'x' + screen.height]; }
     };
     function run(raw) {
+        if (mode === 'leaker') {
+            var lw = raw.trim().toLowerCase();
+            if (lw === 'endroot') return doEnd();
+            if (lw === 'help') { line('Enter the access code and press Enter.', 'rs-dim'); return; }
+            if (raw) tryCode(raw);
+            return;
+        }
         var s = raw.trim().toLowerCase().replace(/[\u2019']/g, "'").replace(/\s+/g, ' ');
         if (!s) return;
-        history.push(raw); hp = history.length;
+        if (mode !== 'leaker') { history.push(raw); hp = history.length; }
         if (s === 'root' || s === 'sudo root' || s === 'su' || s === 'sudo su') return doRoot();
         if (s === 'endroot') return doEnd();
         line('$ ' + raw, 'rs-dim');
