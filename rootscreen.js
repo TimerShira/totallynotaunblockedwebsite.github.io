@@ -11,7 +11,7 @@
         '#root-screen{position:fixed;inset:0;z-index:2147483000;background:#0c0c0c;color:#cfcfcf;font:14px/1.5 "JetBrains Mono",ui-monospace,Consolas,monospace;display:flex;flex-direction:column;overflow:hidden;transition:opacity .5s ease}' +
         '#root-screen.out{opacity:0;pointer-events:none}' +
         '#rs-wrap{flex:1;overflow-y:auto;padding:18px 22px 4px}#rs-wrap::-webkit-scrollbar{width:0}' +
-        '.rs-l{white-space:pre-wrap;word-break:break-word;min-height:1.5em}.rs-dim{color:#777}.rs-err{color:#e06c6c}.rs-hi{color:#fff}.rs-ok{color:#7fc97f}' +
+        '.rs-l{white-space:pre;word-break:break-word;min-height:1.5em}.rs-dim{color:#777}.rs-err{color:#e06c6c}.rs-hi{color:#fff}.rs-ok{color:#7fc97f}' +
         '#rs-prompt{display:flex;gap:8px;align-items:center;padding:0 22px 22px}#rs-prompt b{color:#7fc97f;font-weight:500}' +
         '#rs-in{flex:1;background:none;border:0;outline:0;color:#fff;font:inherit;caret-color:#fff;padding:0}';
     document.head.appendChild(css);
@@ -30,14 +30,40 @@
     async function typeLines(arr, d) { for (var i = 0; i < arr.length; i++) { line(arr[i][0], arr[i][1]); await sleep(d || 90); } }
 
     async function banner() {
+        var ua = (navigator.userAgent.match(/Chrom(e|ium)\/[\d.]+/) || ['Chrome'])[0];
+        var t0 = 0;
+        var ART = ['  ____ _   _ ____   ___  __  __ _____   __  __', ' / ___| | | |  _ \\ / _ \\|  \\/  | ____|  \\ \\/ /', '| |   | |_| | |_) | | | | |\\/| |  _|     \\  /', '| |___|  _  |  _ <| |_| | |  | | |___    /  \\', ' \\____|_| |_|_| \\_\\\\___/|_|  |_|_____|  /_/\\_\\'];
+        function ts() { t0 += Math.random() * 0.4 + 0.02; return '[' + t0.toFixed(6).padStart(11, ' ') + ']'; }
+        for (var ai = 0; ai < ART.length; ai++) { line(ART[ai], 'rs-hi'); await sleep(60); }
         await typeLines([
-            ['CHROME X  //  root helper 0.9', 'rs-hi'],
-            ['device: Chromebook, ' + (navigator.userAgent.match(/Chrom(e|ium)\/[\d.]+/) || ['Chrome'])[0], 'rs-dim'],
             ['', ''],
-            ['Type "root" to get temporary root, or "endroot" to exit.'],
-            ['Type "help" for other commands.', 'rs-dim'],
+            ['root helper 0.9', 'rs-dim'],
+            ['Copyright (c) CHROME X project. All rights reserved.', 'rs-dim'],
+            ['', ''],
+            [ts() + ' chromex: starting preflight checks', 'rs-dim'],
+            [ts() + ' cpu: ' + (navigator.hardwareConcurrency || 4) + ' logical cores detected', 'rs-dim'],
+            [ts() + ' mem: ' + (navigator.deviceMemory ? navigator.deviceMemory + ' GB' : 'unknown') + ' reported by browser', 'rs-dim'],
+            [ts() + ' display: ' + screen.width + 'x' + screen.height + ' @ ' + (window.devicePixelRatio || 1) + 'x', 'rs-dim'],
+            [ts() + ' net: link ' + (navigator.onLine ? 'up' : 'down'), 'rs-dim'],
+            [ts() + ' platform: ' + (navigator.platform || 'unknown') + ', ' + ua, 'rs-dim'],
+            [ts() + ' crossystem: hwid ' + hex().slice(2).toUpperCase() + '-' + hex().slice(2, 6).toUpperCase(), 'rs-dim'],
+            [ts() + ' crossystem: mainfw_type = normal, devsw_boot = 0', 'rs-dim'],
+            [ts() + ' vboot: kernel verification enabled, firmware slot A', 'rs-dim'],
+            [ts() + ' tpm: version 2.0 present, owned', 'rs-dim'],
+            [ts() + ' rootfs: mounted ro, dm-verity active on /dev/dm-0', 'rs-dim'],
+            [ts() + ' policy: device is managed (enterprise enrolled)', 'rs-err'],
+            [ts() + ' chromex: root: not active', 'rs-err'],
+            ['', ''],
+            ['[ ok ] preflight complete', 'rs-ok'],
+            ['', ''],
+            ['CHROME X can give this session temporary root.', 'rs-hi'],
+            ['Nothing is written to the device and it clears when the tab closes.', 'rs-dim'],
+            ['', ''],
+            ['  root       get temporary root', ''],
+            ['  endroot    exit and close this site', ''],
+            ['  help       all commands', 'rs-dim'],
             ['', '']
-        ], 120);
+        ], 70);
         lockInput(false);
     }
 
