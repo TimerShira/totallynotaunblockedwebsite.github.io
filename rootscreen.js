@@ -31,10 +31,10 @@
 
     async function banner() {
         await typeLines([
-            ['Chromebook root helper 0.9', 'rs-hi'],
+            ['CHROME X  //  root helper 0.9', 'rs-hi'],
             ['device: Chromebook, ' + (navigator.userAgent.match(/Chrom(e|ium)\/[\d.]+/) || ['Chrome'])[0], 'rs-dim'],
             ['', ''],
-            ['Type "root" to get temporary root, or "don\'t root" to continue without it.'],
+            ['Type "root" to get temporary root, or "endroot" to exit.'],
             ['Type "help" for other commands.', 'rs-dim'],
             ['', '']
         ], 120);
@@ -44,12 +44,25 @@
     async function doRoot() {
         busy = true; lockInput(true);
         line('$ root', 'rs-dim');
-        var steps = ['checking device', 'enabling developer mode', 'disabling rootfs verification', 'remounting / read-write', 'starting root shell'];
+        var steps = [
+            ['crossystem', 'crossystem hwid devsw_boot dev_boot_signed_only'],
+            ['verifying firmware write protect state', 'flashrom --wp-status'],
+            ['enabling developer mode', 'crossystem dev_boot_usb=1 dev_boot_signed_only=0'],
+            ['disabling rootfs verification', 'enable_rootfs_verification --remove'],
+            ['remounting / read-write', 'mount -o remount,rw /'],
+            ['starting root shell', 'sudo -i']
+        ];
         for (var i = 0; i < steps.length; i++) {
-            var l = line('[    ] ' + steps[i] + '...');
-            await sleep(500 + Math.random() * 700);
-            l.textContent = '[ ok ] ' + steps[i]; l.className = 'rs-l rs-ok';
+            line('chronos@localhost ~ $ ' + steps[i][1], 'rs-dim');
+            await sleep(350 + Math.random() * 350);
+            if (i === 0) { line('hwid = ' + hex().slice(2).toUpperCase() + '-' + hex().slice(2, 6).toUpperCase() + '   devsw_boot = 0   dev_boot_signed_only = 1', 'rs-dim'); await sleep(300); }
+            if (i === 1) { line('WP: status: 0x00   WP: write protect is disabled.', 'rs-dim'); await sleep(300); }
+            if (i === 3) { line('Kernel partition 4 verity flag cleared. Rebooting is not required.', 'rs-dim'); await sleep(300); }
+            var l = line('[    ] ' + steps[i][0] + '...');
+            await sleep(500 + Math.random() * 600);
+            l.textContent = '[ ok ] ' + steps[i][0]; l.className = 'rs-l rs-ok';
         }
+        line('root@localhost:~# whoami', 'rs-dim'); await sleep(350); line('root', 'rs-hi');
         await sleep(500);
         line('');
         line('Temporary root enabled.', 'rs-hi');
@@ -60,11 +73,12 @@
         finish(true);
     }
 
-    async function doNoRoot() {
+    async function doEnd() {
         busy = true; lockInput(true);
-        line('$ don\'t root', 'rs-dim');
-        await typeLines([['Continuing without root.'], ['Starting...', 'rs-dim']], 450);
-        await sleep(500); finish(false);
+        line('$ endroot', 'rs-dim');
+        await sleep(300); line('Closing...', 'rs-dim'); await sleep(700);
+        document.body.style.background = '#000'; root.style.opacity = 0;
+        setTimeout(function () { try { window.close(); } catch (e) {} location.replace('about:blank'); }, 250);
     }
 
     function finish(rooted) {
@@ -76,7 +90,7 @@
 
     var history = [], hp = 0;
     var fake = {
-        help: function () { return ['Commands:', '  root          root this Chromebook (temporary)', "  don't root    skip and start normally", '  status        show root state', '  whoami        who you are right now', '  ls            list files', '  neofetch      system summary', '  clear         clear the screen']; },
+        help: function () { return ['Commands:', '  root          root this Chromebook (temporary)', "  endroot       exit and close this site", '  status        show root state', '  whoami        who you are right now', '  ls            list files', '  neofetch      system summary', '  clear         clear the screen']; },
         status: function () { return ['root: not enabled', 'mode: temporary (nothing is written to the device)']; },
         whoami: function () { return ['chronos']; },
         ls: function () { return ['bin  boot  dev  etc  home  mnt  opt  proc  root  sys  tmp  usr  var']; },
@@ -88,7 +102,7 @@
         if (!s) return;
         history.push(raw); hp = history.length;
         if (s === 'root' || s === 'sudo root' || s === 'su' || s === 'sudo su') return doRoot();
-        if (s === "don't root" || s === 'dont root' || s === 'noroot' || s === 'no root' || s === 'no' || s === 'skip') return doNoRoot();
+        if (s === 'endroot') return doEnd();
         line('$ ' + raw, 'rs-dim');
         if (s === 'clear' || s === 'cls') { wrap.textContent = ''; return; }
         if (fake[s]) { fake[s]().forEach(function (t) { line(t); }); return; }
@@ -99,7 +113,7 @@
         if (e.key === 'Enter') { var v = inp.value; inp.value = ''; if (!busy) run(v); }
         else if (e.key === 'ArrowUp') { e.preventDefault(); if (history.length) { hp = Math.max(0, hp - 1); inp.value = history[hp]; } }
         else if (e.key === 'ArrowDown') { e.preventDefault(); hp = Math.min(history.length, hp + 1); inp.value = history[hp] || ''; }
-        else if (e.key === 'Tab') { e.preventDefault(); var v2 = inp.value.toLowerCase(); var c = ['root', "don't root", 'help', 'status', 'whoami', 'neofetch', 'clear'].filter(function (x) { return v2 && x.indexOf(v2) === 0; }); if (c.length === 1) inp.value = c[0]; }
+        else if (e.key === 'Tab') { e.preventDefault(); var v2 = inp.value.toLowerCase(); var c = ['root', 'endroot', 'help', 'status', 'whoami', 'neofetch', 'clear'].filter(function (x) { return v2 && x.indexOf(v2) === 0; }); if (c.length === 1) inp.value = c[0]; }
     });
     ['keyup', 'keypress'].forEach(function (ev) { inp.addEventListener(ev, function (e) { e.stopPropagation(); }); });
     root.addEventListener('mousedown', function (e) { setTimeout(function () { inp.focus(); }, 0); });
