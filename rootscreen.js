@@ -21,6 +21,7 @@
     (document.body || document.documentElement).appendChild(root);
     var wrap = root.querySelector('#rs-wrap'), inp = root.querySelector('#rs-in');
 
+    var ART = ['  ____ _   _ ____   ___  __  __ _____   __   __', ' / ___| | | |  _ \\ / _ \\|  \\/  | ____|  \\ \\ / /', '| |   | |_| | |_) | | | | |\\/| |  _|     \\ V /', '| |___|  _  |  _ <| |_| | |  | | |___    / . \\', ' \\____|_| |_|_| \\_\\\\___/|_|  |_|_____|  /_/ \\_\\'];
     function stamp() { var n = new Date(), p = function (x) { return String(x).padStart(2, '0'); }; return '[' + p(n.getHours()) + ':' + p(n.getMinutes()) + ':' + p(n.getSeconds()) + '] '; }
     function line(t, k, plain) { var d = document.createElement('div'); d.className = 'rs-l ' + (k || ''); d.textContent = (t && !plain ? stamp() : '') + t; wrap.appendChild(d); wrap.scrollTop = wrap.scrollHeight; return d; }
     function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
@@ -33,7 +34,6 @@
     async function banner() {
         var ua = (navigator.userAgent.match(/Chrom(e|ium)\/[\d.]+/) || ['Chrome'])[0];
         var t0 = 0;
-        var ART = ['  ____ _   _ ____   ___  __  __ _____   __   __', ' / ___| | | |  _ \\ / _ \\|  \\/  | ____|  \\ \\ / /', '| |   | |_| | |_) | | | | |\\/| |  _|     \\ V /', '| |___|  _  |  _ <| |_| | |  | | |___    / . \\', ' \\____|_| |_|_| \\_\\\\___/|_|  |_|_____|  /_/ \\_\\'];
         for (var ai = 0; ai < ART.length; ai++) { line(ART[ai], 'rs-hi', true); await sleep(60); }
         await typeLines([
             ['', ''],
@@ -95,7 +95,53 @@
         line('Lasts until you close this tab. Nothing is written to the device.', 'rs-dim');
         await sleep(1800);
         window.__tempRoot = true;
+        await sleep(700);
+        await fakeReboot();
         await leaker();
+    }
+
+
+    // Pretend reboot: lines, screen goes black, splash and boot text, then back
+    async function fakeReboot() {
+        line(''); line('Rebooting into developer mode...', 'rs-hi'); await sleep(450);
+        var ps = root.querySelector('#rs-prompt');
+        wrap.style.transition = 'opacity .5s'; wrap.style.opacity = 0; await sleep(250);
+        wrap.textContent = ''; await sleep(450);                 // black screen
+        wrap.style.transition = 'none'; wrap.style.opacity = 1;
+        for (var ai = 0; ai < ART.length; ai++) { line(ART[ai], 'rs-hi', true); await sleep(35); }
+        line('Chrome X - TRRN official rooter', 'rs-dim', true); line('', '', true); await sleep(250);
+        var boot = [
+            'coreboot-chromex bootblock starting (log level: 7)...',
+            'verstage: verifying RW A firmware... skipped (developer mode)',
+            'ramstage: mapping 0xfed40000 (tpm)',
+            'depthcharge: boot mode: developer',
+            'kernel: Linux version 5.10.0-chromex (chromeos-bot@build) #1 SMP PREEMPT',
+            'kernel: Command line: cros_secure dm_verity.dev_wait=0 rootwait ro noresume',
+            'kernel: CPU: ' + (navigator.hardwareConcurrency || 4) + ' cores online',
+            'kernel: dm-verity: disabled by developer flag',
+            'kernel: EXT4-fs (mmcblk0p3): mounted filesystem read-write',
+            'init: upstart-chromex started',
+            'init: tpm-managerd main process (' + (300 + (Math.random() * 400 | 0)) + ') started',
+            'init: session_manager main process (' + (700 + (Math.random() * 400 | 0)) + ') started',
+            'chromex: developer mode active, temporary root granted',
+            'chromex: handing control to leaker'
+        ];
+        for (var i = 0; i < boot.length; i++) { line(boot[i], i === boot.length - 1 ? 'rs-ok' : 'rs-dim'); await sleep(25 + Math.random() * 45); }
+        await sleep(250); line('');
+    }
+
+    // Scrambled letters settle into a target text, left to right
+    var GL = '0123456789ABCDEF#$%&@*+=<>?';
+    function decryptInto(el, target, ms, scrambleLen) {
+        return new Promise(function (res) {
+            var t0 = Date.now(), n = Math.max(target.length, scrambleLen || 0);
+            (function tick() {
+                var p = Math.min(1, (Date.now() - t0) / ms), fixed = Math.floor(p * target.length), out = '';
+                for (var i = 0; i < n; i++) out += i < fixed ? target[i] : (i < target.length || p < 1 ? GL[Math.random() * GL.length | 0] : '');
+                el.textContent = el._pre + out.slice(0, p < 1 ? n : target.length);
+                if (p < 1) setTimeout(tick, 40); else { el.textContent = el._pre + target; res(); }
+            })();
+        });
     }
 
     // L.E.A.K.E.R starts inside this screen: type the access code here and the whole screen fades out
@@ -115,35 +161,31 @@
         root.querySelector('#rs-ps').textContent = 'access code:';
         inp.type = 'password'; lockInput(false);
     }
-    function tryCode(raw) {
+    async function tryCode(raw) {
+        busy = true; lockInput(true);
         var gi = document.getElementById('access-input');
         line('access code: ' + new Array(raw.length + 1).join('*'), 'rs-dim');
+        var d = line('decrypting ', 'rs-hi'); d._pre = d.textContent;
+        await decryptInto(d, (hex() + hex() + hex() + hex()).replace(/0x/g, '').toUpperCase(), 1500, 32);
+        d.textContent = d._pre + 'done';
         if (!gi || typeof checkAccessCode !== 'function') { finish(true); return; }
         gi.value = raw; checkAccessCode();
         if (window.accessUnlocked) {
-            busy = true; lockInput(true);
-            line('[ ok ] access granted', 'rs-ok');
-            setTimeout(function () { finish(true); }, 700);
+            var g = line('', 'rs-ok'); g._pre = stamp();
+            await decryptInto(g, '[ ok ] ACCESS GRANTED', 900, 21);
+            await sleep(500);
+            finish(true);
         } else {
-            var m = document.getElementById('access-msg');
             line('failedroot', 'rs-err');
+            busy = false; lockInput(false);
         }
     }
 
-    async function doEnd() {
-        busy = true; lockInput(true);
-        line('$ endroot', 'rs-dim');
-        await sleep(300); line('Closing...', 'rs-dim'); await sleep(700);
-        document.body.style.background = '#000'; root.style.opacity = 0;
-        setTimeout(function () { try { window.close(); } catch (e) {} location.replace('about:blank'); }, 250);
-    }
-
-    function finish(rooted) {
+    function finish() {
         if (started) return; started = true;
         root.classList.add('out');
         setTimeout(function () { root.remove(); }, 900);
     }
-
 
     var history = [], hp = 0;
     var fake = {
