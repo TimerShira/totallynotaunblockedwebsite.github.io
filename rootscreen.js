@@ -57,7 +57,7 @@
             ['[ ok ] preflight complete', 'rs-ok'],
             ['', ''],
             ['CHROME X can give this session temporary root.', 'rs-hi'],
-            ['Nothing is written to the device and it clears when the tab closes.', 'rs-dim'],
+            ['Root is temporary and clears when the tab closes.', 'rs-dim'],
             ['', ''],
             ['  root       get temporary root', ''],
             ['  endroot    exit and close this site', ''],
@@ -92,7 +92,7 @@
         await sleep(500);
         line('');
         line('Temporary root enabled.', 'rs-hi');
-        line('Lasts until you close this tab. Nothing is written to the device.', 'rs-dim');
+        line('Lasts until you close this tab.', 'rs-dim');
         await sleep(1800);
         window.__tempRoot = true;
         await sleep(700);
@@ -190,7 +190,7 @@
     var history = [], hp = 0;
     var fake = {
         help: function () { return ['Commands:', '  root          root this Chromebook (temporary)', "  endroot       exit and close this site", '  status        show root state', '  whoami        who you are right now', '  ls            list files', '  neofetch      system summary', '  clear         clear the screen']; },
-        status: function () { return ['root: not enabled', 'mode: temporary (nothing is written to the device)']; },
+        status: function () { return ['root: not enabled', 'mode: temporary']; },
         whoami: function () { return ['chronos']; },
         ls: function () { return ['bin  boot  dev  etc  home  mnt  opt  proc  root  sys  tmp  usr  var']; },
         pwd: function () { return ['/home/chronos/user']; },
