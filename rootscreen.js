@@ -26,6 +26,7 @@
     function stamp() { var n = new Date(), p = function (x) { return String(x).padStart(2, '0'); }; return '[' + p(n.getHours()) + ':' + p(n.getMinutes()) + ':' + p(n.getSeconds()) + '] '; }
     function line(t, k, plain) {
         var d = document.createElement('div'); d.className = 'rs-l ' + (k || '');
+        if (/rs-art/.test(k || '')) { var SY = '#$&@%'; t = t.replace(/#/g, function () { return SY[Math.random() * SY.length | 0]; }); }
         d.textContent = (t && !plain ? stamp() : '') + t; wrap.appendChild(d); wrap.scrollTop = wrap.scrollHeight; return d; }
     function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
     function hex() { return '0x' + ((Math.random() * 0xffffffff) >>> 0).toString(16).padStart(8, '0'); }
