@@ -11,7 +11,7 @@
         '#root-screen{position:fixed;inset:0;z-index:2147483000;background:#0c0c0c;color:#cfcfcf;font:14px/1.5 "JetBrains Mono",ui-monospace,Consolas,monospace;display:flex;flex-direction:column;overflow:hidden;transition:opacity .5s ease}' +
         '#root-screen.out{opacity:0;pointer-events:none}' +
         '#rs-wrap{flex:1;overflow-y:auto;padding:18px 22px 4px}#rs-wrap::-webkit-scrollbar{width:0}' +
-        '.rs-l.rs-art{font-size:21px;line-height:1.08;min-height:0;font-weight:700;color:#fff}'+
+        '.rs-l.rs-art{font-size:13px;line-height:1.05;min-height:0;font-weight:700;color:#fff}'+
         '.rs-l{white-space:pre;word-break:break-word;min-height:1.5em}.rs-dim{color:#777}.rs-err{color:#e06c6c}.rs-hi{color:#fff}.rs-ok{color:#7fc97f}' +
         '#rs-prompt{display:flex;gap:8px;align-items:center;padding:0 22px 22px}#rs-prompt b{color:#7fc97f;font-weight:500}' +
         '#rs-in{flex:1;background:none;border:0;outline:0;color:#fff;font:inherit;caret-color:#fff;padding:0}';
@@ -22,11 +22,11 @@
     (document.body || document.documentElement).appendChild(root);
     var wrap = root.querySelector('#rs-wrap'), inp = root.querySelector('#rs-in');
 
-    var ART = [' ###   #   #  ####    ###   #   #  #####        #   #', '#   #  #   #  #   #  #   #  ## ##  #            #   #', '#      #   #  #   #  #   #  # # #  #             # #', '#      #####  ####   #   #  # # #  ####           #', '#      #   #  # #    #   #  #   #  #             # #', '#   #  #   #  #  #   #   #  #   #  #            #   #', ' ###   #   #  #   #   ###   #   #  #####        #   #'];
+    var ART = [' ###   #   #  ####    ###   #   #  #####    #   #', '#   #  #   #  #   #  #   #  ## ##  #    #   #', '#      #   #  #   #  #   #  # # #  #    # #', '#      #####  ####   #   #  # # #  ####    #', '#      #   #  # #    #   #  #   #  #    # #', '#   #  #   #  #  #   #   #  #   #  #    #   #', ' ###   #   #  #   #   ###   #   #  #####    #   #'];
     function stamp() { var n = new Date(), p = function (x) { return String(x).padStart(2, '0'); }; return '[' + p(n.getHours()) + ':' + p(n.getMinutes()) + ':' + p(n.getSeconds()) + '] '; }
     function line(t, k, plain) {
         var d = document.createElement('div'); d.className = 'rs-l ' + (k || '');
-        if (/rs-art/.test(k || '')) { var SY = '#$&@%'; t = t.replace(/#/g, function () { return SY[Math.random() * SY.length | 0]; }); }
+        if (/rs-art/.test(k || '')) { var SY = '#$&@%*8'; t = t.split('').map(function (ch) { return ch === '#' ? SY[Math.random() * SY.length | 0] + SY[Math.random() * SY.length | 0] : (ch === ' ' ? '  ' : ch); }).join(''); }
         d.textContent = (t && !plain ? stamp() : '') + t; wrap.appendChild(d); wrap.scrollTop = wrap.scrollHeight; return d; }
     function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
     function hex() { return '0x' + ((Math.random() * 0xffffffff) >>> 0).toString(16).padStart(8, '0'); }
